@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\HomeController;
 
 // Halaman Informasi Daycare (Valen)
-Route::get('/', [HomeController::class, 'beranda'])->name('beranda');
+Route::get('/beranda', [HomeController::class, 'beranda'])->name('beranda');
 Route::get('/profil', [HomeController::class, 'profil'])->name('profil');
 Route::get('/layanan', [HomeController::class, 'layanan'])->name('layanan');
 Route::get('/fasilitas', [HomeController::class, 'fasilitas'])->name('fasilitas');

@@ -19,7 +19,7 @@
         <!-- Logo & Nama -->
         <div class="flex items-center gap-3 mb-8 pb-4 border-b border-slate-700/80">
             <div class="w-11 h-11 bg-white rounded-2xl shadow-lg flex items-center justify-center p-1.5 flex-shrink-0">
-                <img src="{{ asset('images/logo-diandra.png') }}" alt="Logo Diandra" class="w-full h-full object-contain">
+                <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Logo Diandra" class="w-full h-full object-contain">
             </div>
             <div>
                 <span class="block text-base font-extrabold tracking-wide text-white leading-tight">

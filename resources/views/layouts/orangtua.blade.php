@@ -33,18 +33,10 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3">
             <div class="flex items-center justify-between gap-3">
                 <!-- Logo -->
-                <a href="{{ route('beranda') }}" class="flex items-center gap-2.5 shrink-0">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-pink-100 via-amber-100 to-sky-100 border border-slate-200/80 flex items-center justify-center shadow-xs overflow-hidden">
-                        <img src="{{ asset('images/logo-diandra.png') }}" alt="Logo Diandra Daycare"
-                            class="w-full h-full object-cover"
-                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                        <span class="hidden font-extrabold text-sm tracking-tight text-pink-600 items-center justify-center">dd</span>
-                    </div>
-                    <div class="leading-none">
-                        <span class="font-extrabold text-lg sm:text-xl text-[#E1306C] tracking-tight block">diandra</span>
-                        <span class="text-[11px] font-bold text-amber-500 tracking-wide">daycare</span>
-                    </div>
-                </a>
+                 <!-- Logo -->
+            <a href="{{ route('beranda') }}" class="flex items-center shrink-0">
+                <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare" class="h-11 w-auto object-contain">
+            </a>
 
                 <!-- Mobile Menu Toggle -->
                 <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi"
@@ -141,7 +133,7 @@
             <!-- Brand & Alamat -->
             <div class="flex items-start sm:items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-white text-[#E1306C] flex items-center justify-center font-extrabold text-xs shrink-0 shadow-sm overflow-hidden p-1">
-                    <img src="{{ asset('images/logo-diandra.png') }}" alt="Diandra Daycare"
+                    <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare"
                         class="w-full h-full object-contain"
                         onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
                     <span class="hidden">diandra</span>
