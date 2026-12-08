@@ -81,7 +81,7 @@
 
             <!-- Tombol Kanan -->
             <div class="hidden md:block">
-                <a href="{{ route('login') }}" class="px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold shadow-2xs transition">
+                <a href="{{ route('parent.login') }}" class="px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold shadow-2xs transition">
                     Daftar Sekarang
                 </a>
             </div>
@@ -104,7 +104,7 @@
             <a href="{{ route('galeri') }}" class="block py-1.5 text-slate-700 hover:text-[#E1306C]">Galeri</a>
             <a href="{{ route('kontak') }}" class="block py-1.5 text-slate-700 hover:text-[#E1306C]">Kontak</a>
             <div class="pt-2">
-                <a href="{{ route('login') }}" class="block text-center w-full py-2.5 rounded-lg bg-[#DF9E38] text-white font-bold">
+                <a href="{{ route('parent.login') }}" class="block text-center w-full py-2.5 rounded-lg bg-[#DF9E38] text-white font-bold">
                     Daftar Sekarang
                 </a>
             </div>

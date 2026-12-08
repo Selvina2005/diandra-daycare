@@ -19,7 +19,7 @@
                 Lingkungan nyaman dan menyenangkan untuk menemani buah hati ayah bunda
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-2">
-                <a href="{{ route('login') }}" class="px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold shadow-2xs transition">
+                <a href="{{ route('parent.login') }}" class="px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold shadow-2xs transition">
                     Daftar Sekarang
                 </a>
                 <a href="{{ route('profil') }}" class="px-6 py-2.5 rounded-lg bg-[#1D63DC] hover:bg-[#1751b5] text-white text-xs font-bold shadow-2xs transition">
