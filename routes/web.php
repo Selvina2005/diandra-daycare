@@ -12,7 +12,22 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [OrangtuaAuthController::class, 'logout'])->name('parent.logout');
 });
 
+//login Admin
+use App\Http\Controllers\AdminAuthController;
+//login Admin
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AdminAuthController::class, 'login'])->name('login.submit');
 
+    Route::middleware('auth')->group(function () {
+        Route::get('/dashboard', fn () => view('admin.dashboard'))->name('dashboard');
+        Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+    });
+Route::get('/dashboard', function () {
+    abort_unless(auth()->user()->role === 'admin', 403);
+    return view('admin.dashboard');
+})->name('dashboard');
+});
 
 
 
