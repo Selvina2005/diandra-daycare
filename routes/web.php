@@ -22,7 +22,18 @@ Route::get('/login', [OrangtuaAuthController::class, 'showLogin'])->name('parent
 Route::post('/login', [OrangtuaAuthController::class, 'login'])->name('parent.login.submit');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', fn () => view('parent.dashboard'))->name('parent.dashboard');
+    Route::get('/orangtua/berandaorangtua', function () {
+    $user = auth()->user();
+
+    if (isset($user->role) && $user->role === 'admin') {
+        return redirect()->route('admin.dashboard');
+    }
+
+    $namaUser = $user->name ?? $user->nama_lengkap ?? 'Bunda';
+
+    return view('OrangTua.berandaorangtua', compact('user', 'namaUser'));
+})->name('orangtua.berandaorangtua');
+
     Route::post('/logout', [OrangtuaAuthController::class, 'logout'])->name('parent.logout');
 
     // Route form pendaftaran online (Orang Tua)
