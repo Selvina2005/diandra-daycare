@@ -34,7 +34,7 @@
             <div class="flex items-center justify-between gap-3">
                 <!-- Logo -->
                  <!-- Logo -->
-            <a href="{{ route('beranda') }}" class="flex items-center shrink-0">
+            <a href="{{ route('orangtua.berandaorangtua') }}" class="flex items-center shrink-0">
                 <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare" class="h-11 w-auto object-contain">
             </a>
 
@@ -48,15 +48,15 @@
 
                 <!-- Desktop Navigation -->
                 <nav class="hidden md:flex items-center gap-2 lg:gap-4 text-xs lg:text-sm font-semibold text-slate-600">
-                    <a href="{{ route('beranda') }}"
-                       class="px-3.5 py-2 rounded-full transition {{ request()->routeIs('beranda') ? 'bg-[#E1306C] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
-                        Beranda
-                    </a>
-                    <a href="{{ url('/orangtua/pendaftaran/create') }}"
+                    <a href="{{ route('orangtua.berandaorangtua') }}"
+   class="px-3.5 py-2 rounded-full transition {{ (request()->routeIs('orangtua.berandaorangtua') || request()->is('orangtua/berandaorangtua*')) ? 'bg-[#E1306C] hover:bg-[#C8235B] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
+    Beranda
+</a>
+                    <a href="{{ url('/orangtua/pendaftaran') }}"
                        class="px-5 py-2 rounded-full transition {{ request()->is('orangtua/pendaftaran*') ? 'bg-[#E1306C] hover:bg-[#C8235B] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
                         Form Pendaftaran
                     </a>
-                    <a href="{{ url('/orangtua/pembayaran/riwayat') }}"
+                    <a href="{{ url('orangtua.pembayaran.riwayat') }}"
                        class="px-3.5 py-2 rounded-full transition {{ request()->is('orangtua/pembayaran*') ? 'bg-[#E1306C] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
                         Riwayat Pembayaran
                     </a>
@@ -65,13 +65,13 @@
                 <!-- Desktop User Pill & Keluar -->
                 <div class="hidden md:flex items-center gap-2.5 shrink-0">
                     <div class="flex items-center gap-2 bg-white border border-slate-200/90 pl-1.5 pr-3.5 py-1 rounded-full shadow-2xs">
-                        <span class="w-7 h-7 rounded-full bg-[#0284C7] text-white text-[11px] font-extrabold flex items-center justify-center uppercase">
-                            {{ auth()->check() ? substr(auth()->user()->name, 0, 2) : 'BA' }}
-                        </span>
-                        <span class="text-xs font-bold text-slate-700">
-                            Halo, {{ auth()->check() ? auth()->user()->name : 'Bunda' }}
-                        </span>
-                    </div>
+                        <span class="w-7 h-7 rounded-full bg-[#0284C7] text-white text-[11px] font-extrabold flex items-center justify-center">
+                             AB
+                            </span>
+                            <span class="text-xs font-bold text-slate-700">
+                                 Ayah & Bunda
+                                </span>
+                            </div>
 
                     <form action="{{ url('/logout') }}" method="POST">
                         @csrf
@@ -88,28 +88,27 @@
 
             <!-- Mobile Navigation Drawer -->
             <div id="mobileMenu" class="hidden md:hidden pt-3 pb-2 mt-3 border-t border-slate-100 space-y-2">
-                <a href="{{ route('beranda') }}"
-                   class="block px-3.5 py-2 rounded-xl text-sm {{ request()->routeIs('beranda') ? 'font-bold bg-[#E1306C] text-white' : 'font-semibold text-slate-600 hover:bg-slate-50' }}">
-                    Beranda
-                </a>
-                <a href="{{ url('/orangtua/pendaftaran/create') }}"
+               <a href="{{ route('orangtua.berandaorangtua') }}"
+   class="block px-3.5 py-2 rounded-xl text-sm {{ (request()->routeIs('orangtua.berandaorangtua') || request()->is('orangtua/berandaorangtua*')) ? 'font-bold bg-[#E1306C] text-white' : 'font-semibold text-slate-600 hover:bg-slate-50' }}">
+    Beranda
+</a>
+                <a href="{{ url('/orangtua/pendaftaran') }}"
                    class="block px-4 py-2 rounded-xl text-sm {{ request()->is('orangtua/pendaftaran*') ? 'font-bold bg-[#E1306C] text-white' : 'font-semibold text-slate-600 hover:bg-slate-50' }}">
                     Form Pendaftaran
                 </a>
-                <a href="{{ url('/orangtua/pembayaran/riwayat') }}"
+                <a href="{{ url('orangtua.pembayaran.riwayat') }}"
                    class="block px-3.5 py-2 rounded-xl text-sm {{ request()->is('orangtua/pembayaran*') ? 'font-bold bg-[#E1306C] text-white' : 'font-semibold text-slate-600 hover:bg-slate-50' }}">
                     Riwayat Pembayaran
                 </a>
 
-                <div class="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between gap-2 px-1">
-                    <div class="flex items-center gap-2">
-                        <span class="w-7 h-7 rounded-full bg-[#0284C7] text-white text-[11px] font-extrabold flex items-center justify-center uppercase">
-                            {{ auth()->check() ? substr(auth()->user()->name, 0, 2) : 'BA' }}
-                        </span>
-                        <span class="text-xs font-bold text-slate-700">
-                            Halo, {{ auth()->check() ? auth()->user()->name : 'Bunda' }}
-                        </span>
-                    </div>
+                <div class="flex items-center gap-2 bg-white border border-slate-200/90 pl-1.5 pr-3.5 py-1 rounded-full shadow-2xs">
+                        <span class="w-7 h-7 rounded-full bg-[#0284C7] text-white text-[11px] font-extrabold flex items-center justify-center">
+                             AB
+                            </span>
+                            <span class="text-xs font-bold text-slate-700">
+                                 Ayah & Bunda
+                                </span>
+                            </div>
                     <form action="{{ url('/logout') }}" method="POST">
                         @csrf
                         <button type="submit"
