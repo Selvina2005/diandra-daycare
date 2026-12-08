@@ -33,7 +33,7 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
             <!-- Logo -->
             <a href="{{ route('beranda') }}" class="flex items-center shrink-0">
-                <img src="{{ asset('images/logo-diandra.png') }}" alt="Diandra Daycare" class="h-11 w-auto object-contain">
+                <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare" class="h-11 w-auto object-contain">
             </a>
 
             <!-- Menu Tengah -->
@@ -122,7 +122,7 @@
             <!-- Brand & Alamat -->
             <div class="flex items-start sm:items-center gap-4">
                 <div class="w-12 h-12 rounded-full bg-white text-[#E1306C] flex items-center justify-center font-extrabold text-xs shrink-0 shadow-sm overflow-hidden p-1">
-                    <img src="{{ asset('images/logo-diandra.png') }}" alt="Diandra Daycare"
+                    <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare"
                         class="w-full h-full object-contain"
                         onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
                     <span class="hidden">diandra</span>

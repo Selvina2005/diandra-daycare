@@ -47,7 +47,7 @@
             </div>
 
             <div class="mt-4">
-                <a href="{{ route('login') }}"
+                <a href="{{ route('parent.login') }}"
                    class="inline-block px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold border-b-2 border-[#9A3412] transition">
                     Pilih Paket
                 </a>
@@ -80,7 +80,7 @@
             </div>
 
             <div class="mt-4">
-                <a href="{{ route('login') }}"
+                <a href="{{ route('parent.login') }}"
                    class="inline-block px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold border-b-2 border-[#9A3412] transition">
                     Pilih Paket
                 </a>
@@ -109,7 +109,7 @@
             </div>
 
             <div class="mt-4">
-                <a href="{{ route('login') }}"
+                <a href="{{ route('parent.login') }}"
                    class="inline-block px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold border-b-2 border-[#9A3412] transition">
                     Pilih Paket
                 </a>
@@ -138,7 +138,7 @@
             </div>
 
             <div class="mt-4">
-                <a href="{{ route('login') }}"
+                <a href="{{ route('parent.login') }}"
                    class="inline-block px-5 py-2.5 rounded-lg bg-[#DF9E38] hover:bg-[#c98b2c] text-white text-xs font-bold border-b-2 border-[#9A3412] transition">
                     Pilih Paket
                 </a>

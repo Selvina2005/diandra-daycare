@@ -37,7 +37,7 @@
                             <span class="text-[#1D63DC]">Dian</span><span class="text-[#E11D48]">dra</span> Daycare
                         </h3>
                         <p class="text-[11px] font-bold text-[#DF9E38] mt-0.5">Aman, Nyaman, Terpercaya</p>
-                        <img src="{{ asset('images/logo-diandra.png') }}" alt="Diandra Daycare" class="h-14 mx-auto mt-2 object-contain">
+                        <img src="{{ asset('images/logodiandradaycare.png') }}" alt="Diandra Daycare" class="h-14 mx-auto mt-2 object-contain">
                     </div>
                 </div>
                 <p class="text-center text-[11px] font-bold text-[#E11D48] mt-2.5 mb-0.5">
