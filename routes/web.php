@@ -6,6 +6,11 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Informasi Daycare (Valen)
 use App\Http\Controllers\HomeController;
+//login Admin
+use App\Http\Controllers\AdminAuthController;
+// admin kelola pendaftaran
+use App\Http\Controllers\Admin\PendaftaranController as AdminPendaftaranController;
+
 
 // Halaman Informasi Daycare (Valen)
 Route::get('/beranda', [HomeController::class, 'beranda'])->name('beranda');
@@ -45,25 +50,28 @@ Route::prefix('orangtua')->name('orangtua.')->group(function () {
 });
 
 //login Admin
-use App\Http\Controllers\AdminAuthController;
-//login Admin
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AdminAuthController::class, 'login'])->name('login.submit');
 
     Route::middleware('auth')->group(function () {
-        Route::get('/dashboard', fn () => view('admin.dashboard'))->name('dashboard');
+        Route::get('/dashboard', function () {
+            abort_unless(auth()->user()->role === 'admin', 403);
+            return view('admin.dashboard');
+        })->name('dashboard');
+
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+
+        // Kelola Data Pendaftaran (Admin)
+        Route::get('/pendaftaran', [AdminPendaftaranController::class, 'index'])->name('pendaftaran.index');
+        Route::get('/pendaftaran/{id}', [AdminPendaftaranController::class, 'show'])->name('pendaftaran.show');
+        Route::patch('/pendaftaran/{id}/status', [AdminPendaftaranController::class, 'updateStatus'])->name('pendaftaran.updateStatus');
     });
-Route::get('/dashboard', function () {
-    abort_unless(auth()->user()->role === 'admin', 403);
-    return view('admin.dashboard');
-})->name('dashboard');
 });
 
 Route::get('/', function () {
     return view('welcome');
-})->name('beranda');
+})->name('welcome');
 
 
 
