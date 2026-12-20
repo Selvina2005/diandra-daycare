@@ -49,6 +49,22 @@ Route::prefix('orangtua')->name('orangtua.')->group(function () {
 });
 });
 
+    // Pembayaran orang tua
+    use App\Http\Controllers\OrangTua\PembayaranController;
+
+    Route::middleware(['auth'])
+        ->prefix('orangtua')
+        ->name('orangtua.')
+        ->group(function () {
+            Route::get('/pembayaran', [PembayaranController::class, 'index'])->name('pembayaran.index');
+            Route::get('/pembayaran/riwayat', [PembayaranController::class, 'riwayat'])->name('pembayaran.riwayat');
+            Route::get('/pembayaran/rincian', [PembayaranController::class, 'rincian'])->name('pembayaran.rincian');
+            Route::get('/pembayaran/pilih-bank', [PembayaranController::class, 'pilihBank'])->name('pembayaran.pilih-bank');
+            Route::get('/pembayaran/instruksi', [PembayaranController::class, 'instruksi'])->name('pembayaran.instruksi');
+            Route::match(['get', 'post'], '/pembayaran/berhasil', [PembayaranController::class, 'berhasil'])
+                ->name('pembayaran.berhasil');
+        });
+
 //login Admin
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
