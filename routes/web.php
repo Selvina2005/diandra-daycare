@@ -29,11 +29,7 @@ Route::post('/login', [OrangtuaAuthController::class, 'login'])->name('parent.lo
 Route::middleware('auth')->group(function () {
     Route::get('/orangtua/berandaorangtua', function () {
     $user = auth()->user();
-
-    if (isset($user->role) && $user->role === 'admin') {
-        return redirect()->route('admin.dashboard');
-    }
-
+    
     $namaUser = $user->name ?? $user->nama_lengkap ?? 'Bunda';
 
     return view('OrangTua.berandaorangtua', compact('user', 'namaUser'));
