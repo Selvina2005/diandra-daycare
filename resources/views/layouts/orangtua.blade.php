@@ -56,8 +56,8 @@
                        class="px-5 py-2 rounded-full transition {{ request()->is('orangtua/pendaftaran*') ? 'bg-[#E1306C] hover:bg-[#C8235B] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
                         Form Pendaftaran
                     </a>
-                    <a href="{{ url('orangtua.pembayaran.riwayat') }}"
-                       class="px-3.5 py-2 rounded-full transition {{ request()->is('orangtua/pembayaran*') ? 'bg-[#E1306C] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
+                    <a href="{{ route('orangtua.pembayaran.riwayat') }}"
+                        class="px-3.5 py-2 rounded-full transition {{ request()->routeIs('orangtua.pembayaran.riwayat') ? 'bg-[#E1306C] text-white font-bold shadow-xs' : 'hover:text-slate-900 hover:bg-slate-100' }}">
                         Riwayat Pembayaran
                     </a>
                 </nav>
