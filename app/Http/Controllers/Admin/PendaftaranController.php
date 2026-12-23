@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pendaftaran;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,14 +58,33 @@ class PendaftaranController extends Controller
                     ->exists();
 
                 if (!$exists) {
-                    DB::table('anak')->insert([
+                    $kelompokKelas = 'Pre-School';
+                    if (!empty($pendaftaran->tanggal_lahir)) {
+                        $usiaTahun = Carbon::parse($pendaftaran->tanggal_lahir)->age;
+                        if ($usiaTahun < 2) {
+                            $kelompokKelas = 'Baby';
+                        } elseif ($usiaTahun <= 4) {
+                            $kelompokKelas = 'Toddler';
+                        }
+                    }
+
+                    $dataAnak = [
                         'id_pendaftaran' => $pendaftaran->id_pendaftaran,
                         'nama_anak'      => $pendaftaran->nama_anak,
                         'tanggal_lahir'  => $pendaftaran->tanggal_lahir,
                         'jenis_kelamin'  => $pendaftaran->jenis_kelamin ?? 'Tidak disebutkan',
                         'paket_layanan'  => $pendaftaran->paket_layanan,
-                        'catatan_khusus' => null,
-                    ]);
+                    ];
+
+                    if (Schema::hasColumn('anak', 'kelompok_kelas')) {
+                        $dataAnak['kelompok_kelas'] = $kelompokKelas;
+                    }
+
+                    if (Schema::hasColumn('anak', 'status_anak')) {
+                        $dataAnak['status_anak'] = 'Aktif';
+                    }
+
+                    DB::table('anak')->insert($dataAnak);
                 }
             }
         });
