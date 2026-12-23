@@ -13,6 +13,9 @@ use App\Http\Controllers\Admin\PendaftaranController as AdminPendaftaranControll
 //admin kelola data anak
 use App\Http\Controllers\Admin\AnakController;
 
+use App\Http\Controllers\Admin\TagihanController;
+
+
 
 // Halaman Informasi Daycare (Valen)
 Route::get('/beranda', [HomeController::class, 'beranda'])->name('beranda');
@@ -40,7 +43,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [OrangtuaAuthController::class, 'logout'])->name('parent.logout');
 
     // Route form pendaftaran online (Orang Tua)
-Route::prefix('orangtua')->name('orangtua.')->group(function () {
+    Route::prefix('orangtua')->name('orangtua.')->group(function () {
     Route::get('/pendaftaran', [PendaftaranController::class, 'create'])->name('pendaftaran.create');
     Route::post('/pendaftaran', [PendaftaranController::class, 'store'])->name('pendaftaran.store');
     Route::get('/pendaftaran/batal', [PendaftaranController::class, 'batal'])->name('pendaftaran.batal');
@@ -81,12 +84,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/pendaftaran/{id}', [AdminPendaftaranController::class, 'show'])->name('pendaftaran.show');
         Route::patch('/pendaftaran/{id}/status', [AdminPendaftaranController::class, 'updateStatus'])->name('pendaftaran.updateStatus');
 
+
+        // Kelola Tagihan & Pembayaran (Admin)
+        Route::resource('tagihan', TagihanController::class)->except(['destroy']);
+
         // Kelola Data Anak (Admin)
         Route::get('/anak', [AnakController::class, 'index'])->name('anak.index');
         Route::get('/anak/{id}', [AnakController::class, 'show'])->name('anak.show');
         Route::get('/anak/{id}/edit', [AnakController::class, 'edit'])->name('anak.edit');
         Route::put('/anak/{id}', [AnakController::class, 'update'])->name('anak.update');
         Route::delete('/anak/{id}', [AnakController::class, 'destroy'])->name('anak.destroy');
+
     });
 });
 
