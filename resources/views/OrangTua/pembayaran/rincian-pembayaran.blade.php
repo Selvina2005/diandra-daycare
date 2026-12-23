@@ -17,20 +17,20 @@
         [
             'id'        => 'transfer_bank',
             'nama'      => 'Transfer Bank',
-            'deskripsi' => 'Verifikasi manual oleh admin setelah unggah bukti',
-            'detail'    => 'Silakan transfer ke rekening BCA / Mandiri / BSI Diandra Daycare yang akan tampil di tahap berikutnya.',
+            'deskripsi' => 'Virtual Account otomatis via Midtrans Snap',
+            'detail'    => 'Mendukung BCA, Mandiri, BNI, dan BRI Virtual Account langsung di popup Midtrans.',
         ],
         [
             'id'        => 'kartu_kredit_debit',
             'nama'      => 'Kartu Kredit/Debit',
-            'deskripsi' => 'Cocok untuk pembayaran bulanan via m-Banking / ATM',
-            'detail'    => 'Mendukung pembayaran kartu Visa / Mastercard melalui payment gateway.',
+            'deskripsi' => 'Pembayaran kartu Visa / Mastercard',
+            'detail'    => 'Diproses aman melalui Midtrans Snap dengan 3DS.',
         ],
         [
             'id'        => 'qris',
             'nama'      => 'QRIS / Pembayaran Instan',
             'deskripsi' => 'Scan kode QR dari aplikasi bank atau e-wallet',
-            'detail'    => 'Mendukung GoPay, OVO, DANA, ShopeePay, dan seluruh aplikasi mobile banking berlogo QRIS.',
+            'detail'    => 'Mendukung GoPay, OVO, DANA, ShopeePay, dan aplikasi mobile banking berlogo QRIS.',
         ],
     ];
 @endphp
@@ -50,7 +50,7 @@
                 </h1>
 
                 <p class="text-[11px] text-slate-400 mt-1">
-                    Melihat Rincian Pembayaran
+                    Pilih metode pembayaran lalu lanjutkan ke Midtrans Snap
                 </p>
             </div>
 
@@ -88,7 +88,7 @@
         </div>
 
         {{-- FORM METODE & RINGKASAN --}}
-        <form action="#" method="POST" id="form-rincian-pembayaran">
+        <form action="{{ route('orangtua.pembayaran.snap-token') }}" method="POST" id="form-rincian-pembayaran">
             @csrf
 
             <h2 class="text-xs font-extrabold text-slate-800 mb-3">
@@ -127,6 +127,7 @@
             </div>
 
             <input type="hidden" name="metode_pembayaran" id="metode_pembayaran_input" value="{{ $metodePembayaran[0]['id'] }}">
+            <input type="hidden" name="nominal" id="nominal_input" value="{{ (int) $rincian['total_pembayaran'] }}">
 
             {{-- KOTAK RINGKASAN PEMBAYARAN --}}
             <div class="bg-[#F6F1EA] rounded-2xl p-5 mb-6">
@@ -169,6 +170,8 @@
                 </div>
             </div>
 
+            <p id="snap-error-msg" class="hidden text-xs font-semibold text-red-600 mb-4"></p>
+
             {{-- TOMBOL AKSI --}}
             <div class="flex items-center justify-end gap-3">
                 <a href="{{ route('orangtua.pembayaran.index') }}"
@@ -177,8 +180,9 @@
                 </a>
 
                 <button type="submit"
-                        class="bg-[#D84F7D] hover:bg-[#C43E6D] text-white text-xs font-bold px-6 py-2.5 rounded-lg shadow-sm transition inline-flex items-center gap-1.5">
-                    Lanjutkan Pembayaran
+                        id="btn-lanjutkan-bayar"
+                        class="bg-[#D84F7D] hover:bg-[#C43E6D] disabled:opacity-60 text-white text-xs font-bold px-6 py-2.5 rounded-lg shadow-sm transition inline-flex items-center gap-1.5">
+                    <span>Lanjutkan Pembayaran</span>
                     <span aria-hidden="true">→</span>
                 </button>
             </div>
@@ -186,6 +190,9 @@
 
     </div>
 </div>
+
+<script src="https://app.sandbox.midtrans.com/snap/snap.js"
+        data-client-key="{{ config('midtrans.client_key') }}"></script>
 
 <script>
     function pilihMetode(id) {
@@ -209,5 +216,95 @@
             }
         });
     }
+
+    (function () {
+        const form = document.getElementById('form-rincian-pembayaran');
+        const btn = document.getElementById('btn-lanjutkan-bayar');
+        const btnLabel = btn.querySelector('span');
+        const errorEl = document.getElementById('snap-error-msg');
+        const originalText = btnLabel.textContent;
+
+        function setLoading(loading) {
+            btn.disabled = loading;
+            btnLabel.textContent = loading ? 'Memproses...' : originalText;
+        }
+
+        function showError(msg) {
+            errorEl.textContent = msg;
+            errorEl.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        }
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            hideError();
+
+            if (typeof window.snap === 'undefined') {
+                showError('Script Midtrans Snap belum termuat. Periksa koneksi atau MIDTRANS_CLIENT_KEY.');
+                return;
+            }
+
+            setLoading(true);
+
+            try {
+                const payload = {
+                    metode_pembayaran: document.getElementById('metode_pembayaran_input').value,
+                    nominal: Number(document.getElementById('nominal_input').value) || 2000000,
+                    catatan: document.getElementById('catatan').value,
+                };
+
+                const response = await fetch("{{ route('orangtua.pembayaran.snap-token') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.snap_token) {
+                    showError(data.message || 'Gagal membuat transaksi Midtrans.');
+                    setLoading(false);
+                    return;
+                }
+
+                window.snap.pay(data.snap_token, {
+                    onSuccess: function (result) {
+                        const url = new URL("{{ route('orangtua.pembayaran.berhasil') }}");
+                        const orderId = result?.order_id || data.order_id;
+                        if (orderId) {
+                            url.searchParams.set('order_id', orderId);
+                        }
+                        window.location.href = url.toString();
+                    },
+                    onPending: function (result) {
+                        const orderId = result?.order_id || data.order_id;
+                        const msg = orderId
+                            ? `Pembayaran menunggu penyelesaian (Order: ${orderId}). Cek di Riwayat Pembayaran.`
+                            : 'Pembayaran menunggu penyelesaian. Cek di Riwayat Pembayaran.';
+                        alert(msg);
+                        window.location.href = "{{ route('orangtua.pembayaran.riwayat') }}";
+                    },
+                    onError: function () {
+                        showError('Pembayaran gagal diproses oleh Midtrans. Silakan coba lagi.');
+                        setLoading(false);
+                    },
+                    onClose: function () {
+                        setLoading(false);
+                    },
+                });
+            } catch (err) {
+                showError('Terjadi kesalahan jaringan saat menghubungi server.');
+                setLoading(false);
+            }
+        });
+    })();
 </script>
 @endsection

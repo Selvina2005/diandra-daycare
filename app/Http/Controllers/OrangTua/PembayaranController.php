@@ -5,12 +5,13 @@ namespace App\Http\Controllers\OrangTua;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Midtrans\Config;
+use Midtrans\Snap;
 
 class PembayaranController extends Controller
 {
     public function index(Request $request): View
     {
-        // TODO: Ganti data dummy di bawah dengan query pendaftaran & tagihan milik user login.
         $pendaftaran = [
             'no_registrasi' => 'REG-2026-014',
             'nama_anak'     => 'Nayla Khaira Putri',
@@ -169,6 +170,73 @@ public function berhasil(Request $request): View
     $nominal = (int) $request->input('nominal', 2000000);
 
     return view('orangtua.pembayaran.pembayaran-berhasil', compact('nominal'));
+}
+//midtrans
+public function buatSnapToken(Request $request)
+{
+    Config::$serverKey    = config('midtrans.server_key');
+    Config::$isProduction = (bool) config('midtrans.is_production');
+    Config::$isSanitized  = (bool) config('midtrans.is_sanitized');
+    Config::$is3ds        = (bool) config('midtrans.is_3ds');
+
+    $metode = $request->input('metode_pembayaran', 'transfer_bank');
+    $bank   = $request->input('bank', 'bri');
+
+    $enabledPayments = match ($metode) {
+        'qris'               => ['qris'],
+        'kartu_kredit_debit' => ['credit_card'],
+        default              => in_array($bank, ['bca', 'mandiri', 'bni', 'bri'], true)
+            ? [$bank . '_va']
+            : ['bank_transfer'],
+    };
+
+    $orderId     = 'DIANDRA-' . auth()->id() . '-' . now()->format('YmdHis');
+    $grossAmount = (int) $request->input('nominal', 2000000);
+
+    $params = [
+        'transaction_details' => [
+            'order_id'     => $orderId,
+            'gross_amount' => $grossAmount,
+        ],
+        'enabled_payments' => $enabledPayments,
+        'customer_details' => [
+            'first_name' => auth()->user()->name ?? 'Orang Tua',
+            'email'      => auth()->user()->email ?? 'orangtua@example.com',
+        ],
+    ];
+
+    try {
+        $snapToken = Snap::getSnapToken($params);
+
+        return response()->json([
+            'snap_token' => $snapToken,
+            'order_id'   => $orderId,
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'message' => 'Gagal membuat transaksi Midtrans: ' . $e->getMessage(),
+        ], 500);
+    }
+}
+
+public function callback(Request $request)
+{
+    $serverKey = config('midtrans.server_key');
+    $hashed    = hash('sha512', $request->order_id . $request->status_code . $request->gross_amount . $serverKey);
+
+    if ($hashed !== $request->signature_key) {
+        return response()->json(['message' => 'Invalid signature'], 403);
+    }
+
+    $status = $request->transaction_status;
+
+    if (in_array($status, ['capture', 'settlement'], true)) {
+        // TODO: Update status pembayaran di database menjadi 'lunas' berdasarkan $request->order_id
+    } elseif (in_array($status, ['cancel', 'deny', 'expire'], true)) {
+        // TODO: Update status pembayaran di database menjadi 'gagal' / 'kadaluarsa'
+    }
+
+    return response()->json(['message' => 'OK']);
 }
 
 }

@@ -7,15 +7,25 @@
     $totalTerbayar = $totalTerbayar ?? 4950000;
 
     $tagihanBulanIni = $tagihanBulanIni ?? [
+        'no_tagihan'  => 'INV-2026-1202',
         'periode'     => 'Desember 2026',
         'status'      => 'Menunggu Pembayaran',
         'jatuh_tempo' => '10 Desember 2026',
         'total'       => 1150000,
     ];
 
+    $statusTagihan = $tagihanBulanIni['status'] ?? 'Menunggu Pembayaran';
+    $tagihanBadgeClass = match ($statusTagihan) {
+        'Lunas'                                => 'bg-[#E6F4EA] text-[#2E7D32]',
+        'Pending', 'Menunggu Pembayaran'         => 'bg-[#FEF3C7] text-[#B45309]',
+        'Gagal', 'Kadaluarsa', 'Dibatalkan'    => 'bg-red-100 text-red-700',
+        default                                => 'bg-slate-100 text-slate-600',
+    };
+
     $riwayatItems = !empty($riwayat) ? $riwayat : [
         [
             'no_tagihan' => 'INV-2026-1201',
+            'order_id'   => null,
             'tanggal'    => '2026-12-03',
             'periode'    => 'Desember 2026',
             'paket'      => 'Bulanan Full Day (07.00 - 17.00 WIB)',
@@ -25,6 +35,7 @@
         ],
         [
             'no_tagihan' => 'INV-2026-1101',
+            'order_id'   => null,
             'tanggal'    => '2026-11-02',
             'periode'    => 'November 2026',
             'paket'      => 'Bulanan Full Day (07.00 - 17.00 WIB)',
@@ -34,6 +45,7 @@
         ],
         [
             'no_tagihan' => 'INV-2026-1004',
+            'order_id'   => null,
             'tanggal'    => '2026-10-03',
             'periode'    => 'Oktober 2026',
             'paket'      => 'Bulanan Full Day (07.00 - 17.00 WIB)',
@@ -43,6 +55,7 @@
         ],
         [
             'no_tagihan' => 'INV-2026-0820',
+            'order_id'   => null,
             'tanggal'    => '2026-08-04',
             'periode'    => 'Agustus 2026',
             'paket'      => 'Bulanan Half Day (07.00 - 12.30 WIB)',
@@ -67,7 +80,7 @@
             </h1>
 
             <p class="text-xs text-slate-500 mt-1">
-                Pantau status pembayaran bulanan, verifikasi administrasi, dan pratinjau struk.
+                Pantau status pembayaran bulanan, verifikasi otomatis Midtrans, dan pratinjau struk.
             </p>
         </div>
 
@@ -99,8 +112,8 @@
                             TAGIHAN BULAN INI
                         </span>
 
-                        <span class="text-[10px] font-bold bg-[#FEF3C7] text-[#B45309] px-3 py-1 rounded-full">
-                            {{ $tagihanBulanIni['status'] }}
+                        <span class="text-[10px] font-bold px-3 py-1 rounded-full {{ $tagihanBadgeClass }}">
+                            {{ $statusTagihan }}
                         </span>
                     </div>
 
@@ -109,8 +122,12 @@
                     </h2>
 
                     <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                        Jatuh tempo pada tanggal <strong class="text-slate-700">{{ $tagihanBulanIni['jatuh_tempo'] }}</strong>.
-                        Segera lakukan transfer & konfirmasi.
+                        @if ($statusTagihan === 'Lunas')
+                            Tagihan periode ini sudah terverifikasi lunas.
+                        @else
+                            Jatuh tempo pada tanggal <strong class="text-slate-700">{{ $tagihanBulanIni['jatuh_tempo'] }}</strong>.
+                            Selesaikan pembayaran lewat Midtrans Snap.
+                        @endif
                     </p>
                 </div>
 
@@ -122,11 +139,13 @@
                         </p>
                     </div>
 
-                    <a href="{{ route('orangtua.pembayaran.index') }}"
-                       class="bg-[#D84F7D] hover:bg-[#C43E6D] text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm transition inline-flex items-center gap-1.5 whitespace-nowrap">
-                        Bayar Sekarang
-                        <span aria-hidden="true">→</span>
-                    </a>
+                    @if ($statusTagihan !== 'Lunas')
+                        <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $tagihanBulanIni['no_tagihan'] ?? null]) }}"
+                           class="bg-[#D84F7D] hover:bg-[#C43E6D] text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                            {{ $statusTagihan === 'Pending' ? 'Lanjutkan Bayar' : 'Bayar Sekarang' }}
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -157,14 +176,18 @@
                         @php
                             $status = $item['status'] ?? 'Menunggu Pembayaran';
                             $badgeClass = match ($status) {
-                                'Lunas'                => 'bg-[#E6F4EA] text-[#2E7D32] border border-[#C8E6C9]',
-                                'Menunggu Pembayaran' => 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]',
-                                default               => 'bg-slate-100 text-slate-600 border border-slate-200',
+                                'Lunas'                             => 'bg-[#E6F4EA] text-[#2E7D32] border border-[#C8E6C9]',
+                                'Pending', 'Menunggu Pembayaran'      => 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]',
+                                'Gagal', 'Kadaluarsa', 'Dibatalkan' => 'bg-red-50 text-red-700 border border-red-200',
+                                default                             => 'bg-slate-100 text-slate-600 border border-slate-200',
                             };
                         @endphp
                         <tr class="hover:bg-[#FDFBF7] transition">
-                            <td class="py-4 px-4 font-extrabold text-slate-800 whitespace-nowrap">
-                                {{ $item['no_tagihan'] }}
+                            <td class="py-4 px-4 whitespace-nowrap">
+                                <div class="font-extrabold text-slate-800">{{ $item['no_tagihan'] }}</div>
+                                @if (!empty($item['order_id']))
+                                    <div class="text-[10px] text-slate-400 mt-0.5">{{ $item['order_id'] }}</div>
+                                @endif
                             </td>
                             <td class="py-4 px-4 text-slate-500 whitespace-nowrap">
                                 {{ $item['tanggal'] }}
