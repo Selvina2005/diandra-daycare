@@ -11,6 +11,9 @@ use App\Http\Controllers\AdminAuthController;
 // admin kelola pendaftaran
 use App\Http\Controllers\Admin\PendaftaranController as AdminPendaftaranController;
 
+use App\Http\Controllers\Admin\TagihanController;
+
+
 
 // Halaman Informasi Daycare (Valen)
 Route::get('/beranda', [HomeController::class, 'beranda'])->name('beranda');
@@ -78,6 +81,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/pendaftaran', [AdminPendaftaranController::class, 'index'])->name('pendaftaran.index');
         Route::get('/pendaftaran/{id}', [AdminPendaftaranController::class, 'show'])->name('pendaftaran.show');
         Route::patch('/pendaftaran/{id}/status', [AdminPendaftaranController::class, 'updateStatus'])->name('pendaftaran.updateStatus');
+
+        // Kelola Tagihan & Pembayaran (Admin)
+        Route::resource('tagihan', TagihanController::class)->except(['destroy']);
     });
 });
 

@@ -39,9 +39,13 @@
                     <span>Data Anak</span>
                 </span>
 
-                <span class="flex items-center gap-3 rounded-xl px-4 py-3 text-slate-400 cursor-not-allowed">
+                <a
+                    href="{{ route('admin.tagihan.index') }}"
+                    class="flex items-center gap-3 rounded-xl px-4 py-3 transition {{ request()->routeIs('admin.tagihan.*') ? 'bg-[#1D63C1] text-white font-semibold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}"
+                >
                     <span>Tagihan & Pembayaran</span>
-                </span>
+                </a>
+
 
                 <form action="{{ route('admin.logout') }}" method="POST" class="pt-2">
                     @csrf
