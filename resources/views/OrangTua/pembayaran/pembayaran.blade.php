@@ -157,7 +157,6 @@
 
                     </div>
 
-
                     {{-- TOTAL DAN TOMBOL BAYAR --}}
                     <div class="border-t border-slate-200 mt-5 pt-4">
 
@@ -173,11 +172,10 @@
                                 </h2>
                             </div>
 
-                            <button type="button"
-                                onclick="alert('Integrasi pembayaran Midtrans akan dibuat pada tahap berikutnya.')"
-                                class="bg-[#D84F7D] hover:bg-[#C43E6D] text-white rounded-xl px-5 py-3 text-[10px] font-extrabold shadow-md transition flex items-center justify-center gap-2">
+                            <button id="btn-bayar" type="button"
+                                class="bg-[#D84F7D] hover:bg-[#C43E6D] disabled:opacity-60 text-white rounded-xl px-5 py-3 text-[10px] font-extrabold shadow-md transition flex items-center justify-center gap-2">
 
-                                Bayar Sekarang
+                                <span>Bayar Sekarang</span>
 
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/>
@@ -190,7 +188,81 @@
 
                 </div>
             </div>
+            ...
+        </div>
 
+    </div>
+
+</div>
+
+            @push('scripts')
+            <script src="https://app.sandbox.midtrans.com/snap/snap.js"
+                    data-client-key="{{ config('midtrans.client_key') }}"></script>
+
+            <script>
+            document.getElementById('btn-bayar').addEventListener('click', async function () {
+                const btn = this;
+                const label = btn.querySelector('span');
+                const originalText = label ? label.textContent : 'Bayar Sekarang';
+
+                btn.disabled = true;
+                if (label) label.textContent = 'Memproses...';
+
+                try {
+                    const response = await fetch("{{ route('orangtua.pembayaran.snap-token') }}", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                            "X-CSRF-TOKEN": "{{ csrf_token() }}"
+                        },
+                        body: JSON.stringify({
+                            metode_pembayaran: "transfer_bank",
+                            bank: "bri",
+                            nominal: 2000000,
+                            no_tagihan: "INV-2026-001"
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (!response.ok || !data.snap_token) {
+                        alert(data.message || 'Gagal memulai pembayaran');
+                        btn.disabled = false;
+                        if (label) label.textContent = originalText;
+                        return;
+                    }
+
+                    window.snap.pay(data.snap_token, {
+                        onSuccess: function (result) {
+                            const url = new URL("{{ route('orangtua.pembayaran.berhasil') }}");
+                            if (result?.order_id || data.order_id) {
+                                url.searchParams.set('order_id', result?.order_id || data.order_id);
+                            }
+                            window.location.href = url.toString();
+                        },
+                        onPending: function () {
+                            alert('Menunggu pembayaran diselesaikan. Cek statusnya di Riwayat Pembayaran.');
+                            btn.disabled = false;
+                            if (label) label.textContent = originalText;
+                        },
+                        onError: function () {
+                            alert('Pembayaran gagal.');
+                            btn.disabled = false;
+                            if (label) label.textContent = originalText;
+                        },
+                        onClose: function () {
+                            btn.disabled = false;
+                            if (label) label.textContent = originalText;
+                        }
+                    });
+                } catch (err) {
+                    alert('Terjadi kesalahan jaringan saat menghubungi server.');
+                    btn.disabled = false;
+                    if (label) label.textContent = originalText;
+                }
+            });
+            </script>
+            @endpush
 
             {{-- KOLOM KANAN --}}
             <div class="lg:col-span-2 space-y-4">

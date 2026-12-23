@@ -63,7 +63,13 @@ Route::prefix('orangtua')->name('orangtua.')->group(function () {
             Route::get('/pembayaran/instruksi', [PembayaranController::class, 'instruksi'])->name('pembayaran.instruksi');
             Route::match(['get', 'post'], '/pembayaran/berhasil', [PembayaranController::class, 'berhasil'])
                 ->name('pembayaran.berhasil');
+            //Mitrans
+            Route::post('/pembayaran/snap-token', [PembayaranController::class, 'buatSnapToken'])
+            ->name('pembayaran.snap-token');
         });
+        //mitrans
+        Route::post('/midtrans/callback', [PembayaranController::class, 'callback'])
+        ->name('midtrans.callback');
 
 //login Admin
 Route::prefix('admin')->name('admin.')->group(function () {

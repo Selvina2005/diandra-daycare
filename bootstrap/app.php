@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Foundation\Application;
@@ -11,17 +12,30 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+
     ->withMiddleware(function (Middleware $middleware): void {
+
+        // Redirect pengguna yang belum login
         $middleware->redirectGuestsTo(function (Request $request) {
+
             if ($request->is('admin/*') || $request->routeIs('admin.*')) {
                 return route('admin.login');
             }
 
             return route('parent.login');
         });
+
+        // Pengecualian CSRF untuk callback Midtrans
+        $middleware->validateCsrfTokens(except: [
+            'midtrans/callback',
+        ]);
+
     })
+
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
-    })->create();
+    })
+
+    ->create();
