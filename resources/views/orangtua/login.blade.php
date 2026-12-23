@@ -6,7 +6,7 @@
     <title>Login Orang Tua - Diandra Daycare</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -47,7 +47,7 @@
 
         label { display: block; font-size: 12px; font-weight: 800; color: #1a2238; margin-bottom: 6px; }
 
-        input[type="text"], input[type="password"] {
+        input[type="email"], input[type="password"] {
             width: 100%;
             padding: 11px 12px;
             font-family: inherit;
@@ -108,6 +108,21 @@
 
         .btn-google:hover { background: #fafafa; }
         .g-icon { width: 18px; height: 18px; }
+
+        .register-link {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .register-link a {
+            color: #b8325a;
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        .register-link a:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
@@ -125,7 +140,7 @@
             @csrf
 
             <label for="email">Email</label>
-            <input type="text" id="email" name="email" value="{{ old('email') }}" required autofocus>
+            <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus>
 
             <label for="password">Password</label>
             <input type="password" id="password" name="password" required>
@@ -135,11 +150,16 @@
 
         <div class="divider">atau</div>
 
-        <a href="#" class="btn-google">
+        <a href="{{ route('auth.google') }}" class="btn-google">
             <img class="g-icon" alt=""
                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg">
             Lanjutkan dengan Google
         </a>
+
+        <p class="register-link">
+            Belum punya akun?
+            <a href="{{ route('parent.register') }}">Buat akun</a>
+        </p>
     </div>
 </body>
 </html>
