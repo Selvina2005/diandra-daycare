@@ -10,6 +10,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\AdminAuthController;
 // admin kelola pendaftaran
 use App\Http\Controllers\Admin\PendaftaranController as AdminPendaftaranController;
+//admin kelola data anak
+use App\Http\Controllers\Admin\AnakController;
 
 
 // Halaman Informasi Daycare (Valen)
@@ -78,6 +80,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/pendaftaran', [AdminPendaftaranController::class, 'index'])->name('pendaftaran.index');
         Route::get('/pendaftaran/{id}', [AdminPendaftaranController::class, 'show'])->name('pendaftaran.show');
         Route::patch('/pendaftaran/{id}/status', [AdminPendaftaranController::class, 'updateStatus'])->name('pendaftaran.updateStatus');
+
+        // Kelola Data Anak (Admin)
+        Route::get('/anak', [AnakController::class, 'index'])->name('anak.index');
+        Route::get('/anak/{id}', [AnakController::class, 'show'])->name('anak.show');
+        Route::get('/anak/{id}/edit', [AnakController::class, 'edit'])->name('anak.edit');
+        Route::put('/anak/{id}', [AnakController::class, 'update'])->name('anak.update');
+        Route::delete('/anak/{id}', [AnakController::class, 'destroy'])->name('anak.destroy');
     });
 });
 
