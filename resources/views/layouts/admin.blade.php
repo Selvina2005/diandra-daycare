@@ -35,9 +35,12 @@
                     <span>Data Pendaftaran</span>
                 </a>
 
-                <span class="flex items-center gap-3 rounded-xl px-4 py-3 text-slate-400 cursor-not-allowed">
-                    <span>Data Anak</span>
-                </span>
+                <a
+    href="{{ route('admin.anak.index') }}"
+    class="flex items-center gap-3 rounded-xl px-4 py-3 transition {{ request()->routeIs('admin.anak.*') ? 'bg-[#1D63C1] text-white font-semibold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}"
+>
+    <span>Data Anak</span>
+</a>
 
                 <a
                     href="{{ route('admin.tagihan.index') }}"
