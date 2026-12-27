@@ -127,7 +127,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="bg-[#152238] text-white py-9 mt-8">
+    <footer class="bg-[#152238] text-white py-9">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <!-- Brand & Alamat -->
             <div class="flex items-start sm:items-center gap-4">
@@ -142,7 +142,7 @@
                         DIANDRA DAYCARE
                     </p>
                     <p class="text-[11px] sm:text-xs text-slate-300 mt-1 leading-relaxed">
-                        Mejing Wetan No. 309 RT 003 RW 004, Ambarketawang, Gamping, Sleman, DIY
+                        Mejing Wetan, Ambarketawang, Gamping, Sleman Regency, Special Region of Yogyakarta 55294
                     </p>
                     <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5">
                         Telp. 0274-4546632 / 08122743466
