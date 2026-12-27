@@ -218,6 +218,28 @@
             errorEl.classList.add('hidden');
         }
 
+        async function syncTransactionStatus(orderId, noInvoice, idTagihan) {
+            if (!orderId) return;
+
+            try {
+                await fetch("{{ route('orangtua.pembayaran.sync-status') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    },
+                    body: JSON.stringify({
+                        order_id: orderId,
+                        no_invoice: noInvoice,
+                        id_tagihan: idTagihan,
+                    }),
+                });
+            } catch (err) {
+                // Tetap lanjutkan navigasi agar user tidak terhenti
+            }
+        }
+
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             hideError();
@@ -227,25 +249,14 @@
                 return;
             }
 
-            const idTagihan = document.getElementById('id_tagihan_input').value || null;
-            const noInvoice = document.getElementById('no_invoice_input').value || '';
-            const nominal = Number(document.getElementById('nominal_input').value) || 0;
-
-            if (nominal <= 0) {
-                showError('Nominal pembayaran tidak valid.');
-                return;
-            }
-
             setLoading(true);
 
             try {
                 const payload = {
-                    id_tagihan: idTagihan,
-                    no_invoice: noInvoice,
-                    order_id: (noInvoice && noInvoice !== '-') ? noInvoice : ('DIANDRA-' + Date.now()),
-                    gross_amount: nominal,
-                    nominal: nominal,
+                    id_tagihan: document.getElementById('id_tagihan_input').value || null,
+                    no_invoice: document.getElementById('no_invoice_input').value || '',
                     metode_pembayaran: document.getElementById('metode_pembayaran_input').value,
+                    nominal: Number(document.getElementById('nominal_input').value) || 0,
                     catatan: document.getElementById('catatan').value,
                 };
 
@@ -254,32 +265,39 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
                     },
                     body: JSON.stringify(payload),
                 });
 
                 const data = await response.json();
-                const snapToken = data.snap_token || data.token;
 
-                if (!response.ok || !snapToken) {
+                if (!response.ok || !data.snap_token) {
                     showError(data.message || 'Gagal membuat transaksi Midtrans.');
                     setLoading(false);
                     return;
                 }
 
-                window.snap.pay(snapToken, {
-                    onSuccess: function (result) {
-                        const url = new URL("{{ route('orangtua.pembayaran.berhasil') }}");
+                window.snap.pay(data.snap_token, {
+                    onSuccess: async function (result) {
                         const orderId = result?.order_id || data.order_id;
-                        const invoice = data.no_invoice || noInvoice;
+                        const noInvoice = data.no_invoice || document.getElementById('no_invoice_input').value;
+                        const idTagihan = document.getElementById('id_tagihan_input').value || null;
 
+                        await syncTransactionStatus(orderId, noInvoice, idTagihan);
+
+                        const url = new URL("{{ route('orangtua.pembayaran.berhasil') }}");
                         if (orderId) url.searchParams.set('order_id', orderId);
-                        if (invoice && invoice !== '-') url.searchParams.set('invoice', invoice);
+                        if (noInvoice && noInvoice !== '-') url.searchParams.set('invoice', noInvoice);
                         window.location.href = url.toString();
                     },
-                    onPending: function (result) {
+                    onPending: async function (result) {
                         const orderId = result?.order_id || data.order_id;
+                        const noInvoice = data.no_invoice || document.getElementById('no_invoice_input').value;
+                        const idTagihan = document.getElementById('id_tagihan_input').value || null;
+
+                        await syncTransactionStatus(orderId, noInvoice, idTagihan);
+
                         alert(orderId ? `Pembayaran menunggu penyelesaian (Order: ${orderId}).` : 'Pembayaran menunggu penyelesaian.');
                         window.location.href = "{{ route('orangtua.pembayaran.riwayat') }}";
                     },

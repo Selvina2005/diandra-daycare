@@ -8,10 +8,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Midtrans\Transaction;
 
 class PembayaranController extends Controller
 {
@@ -36,6 +38,104 @@ class PembayaranController extends Controller
                 'pendaftaran.nama_orangtua',
                 'pendaftaran.status_pendaftaran'
             );
+    }
+
+    private function configureMidtrans(): ?string
+    {
+        $serverKey = config('midtrans.server_key') ?: config('services.midtrans.server_key');
+
+        if (empty($serverKey)) {
+            return null;
+        }
+
+        $isProduction = config('midtrans.is_production');
+        if ($isProduction === null) {
+            $isProduction = config('services.midtrans.is_production', false);
+        }
+
+        Config::$serverKey    = $serverKey;
+        Config::$isProduction = (bool) $isProduction;
+        Config::$isSanitized  = (bool) config('midtrans.is_sanitized', true);
+        Config::$is3ds        = (bool) config('midtrans.is_3ds', true);
+
+        return $serverKey;
+    }
+
+    private function simpanStatusTransaksi(
+        int $idTagihan,
+        string $orderId,
+        string $paymentType,
+        float $grossAmount,
+        bool $isLunas,
+        bool $isGagal
+    ): string {
+        $statusPembayaran = $isLunas ? 'Lunas' : ($isGagal ? 'Gagal' : 'Pending');
+
+        DB::transaction(function () use ($idTagihan, $orderId, $paymentType, $grossAmount, $isLunas, $statusPembayaran) {
+            if ($isLunas) {
+                $updateTagihan = ['status_tagihan' => 'Lunas'];
+                if (Schema::hasColumn('tagihan', 'updated_at')) {
+                    $updateTagihan['updated_at'] = now();
+                }
+
+                Tagihan::where('id_tagihan', $idTagihan)->update($updateTagihan);
+            }
+
+            if (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'order_id')) {
+                $payload = [];
+
+                if (Schema::hasColumn('pembayaran', 'id_tagihan')) {
+                    $payload['id_tagihan'] = $idTagihan;
+                }
+                if (Schema::hasColumn('pembayaran', 'order_id')) {
+                    $payload['order_id'] = $orderId;
+                }
+                if (Schema::hasColumn('pembayaran', 'metode_pembayaran')) {
+                    $payload['metode_pembayaran'] = $paymentType !== '' ? $paymentType : 'midtrans';
+                } elseif (Schema::hasColumn('pembayaran', 'metode')) {
+                    $payload['metode'] = $paymentType !== '' ? $paymentType : 'midtrans';
+                }
+                if (Schema::hasColumn('pembayaran', 'jumlah_bayar')) {
+                    $payload['jumlah_bayar'] = $grossAmount;
+                } elseif (Schema::hasColumn('pembayaran', 'nominal')) {
+                    $payload['nominal'] = $grossAmount;
+                }
+                if (Schema::hasColumn('pembayaran', 'status_pembayaran')) {
+                    $payload['status_pembayaran'] = $statusPembayaran;
+                } elseif (Schema::hasColumn('pembayaran', 'status')) {
+                    $payload['status'] = $statusPembayaran;
+                }
+                if ($isLunas) {
+                    if (Schema::hasColumn('pembayaran', 'tanggal_bayar')) {
+                        $payload['tanggal_bayar'] = now();
+                    } elseif (Schema::hasColumn('pembayaran', 'tanggal_pembayaran')) {
+                        $payload['tanggal_pembayaran'] = now();
+                    } elseif (Schema::hasColumn('pembayaran', 'paid_at')) {
+                        $payload['paid_at'] = now();
+                    }
+                }
+                if (Schema::hasColumn('pembayaran', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+
+                if (! empty($payload)) {
+                    $existing = DB::table('pembayaran')->where('order_id', $orderId)->first();
+
+                    if ($existing) {
+                        DB::table('pembayaran')
+                            ->where('order_id', $orderId)
+                            ->update($payload);
+                    } else {
+                        if (Schema::hasColumn('pembayaran', 'created_at') && ! isset($payload['created_at'])) {
+                            $payload['created_at'] = now();
+                        }
+                        DB::table('pembayaran')->insert($payload);
+                    }
+                }
+            }
+        });
+
+        return $statusPembayaran;
     }
 
     public function index(Request $request): View
@@ -353,23 +453,13 @@ class PembayaranController extends Controller
     // Midtrans
     public function buatSnapToken(Request $request): JsonResponse
     {
-        $serverKey = config('midtrans.server_key') ?: config('services.midtrans.server_key');
+        $serverKey = $this->configureMidtrans();
 
         if (empty($serverKey)) {
             return response()->json([
                 'message' => 'MIDTRANS_SERVER_KEY belum terkonfigurasi di .env.',
             ], 500);
         }
-
-        $isProduction = config('midtrans.is_production');
-        if ($isProduction === null) {
-            $isProduction = config('services.midtrans.is_production', false);
-        }
-
-        Config::$serverKey    = $serverKey;
-        Config::$isProduction = (bool) $isProduction;
-        Config::$isSanitized  = (bool) config('midtrans.is_sanitized', true);
-        Config::$is3ds        = (bool) config('midtrans.is_3ds', true);
 
         $userId         = (int) auth()->id();
         $invoice        = trim((string) ($request->input('no_invoice') ?? $request->input('no_tagihan') ?? $request->input('invoice', '')));
@@ -450,9 +540,93 @@ class PembayaranController extends Controller
         }
     }
 
+    public function syncStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_id'   => ['required', 'string'],
+            'no_invoice' => ['nullable', 'string'],
+            'id_tagihan' => ['nullable'],
+        ]);
+
+        $serverKey = $this->configureMidtrans();
+        if (empty($serverKey)) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'MIDTRANS_SERVER_KEY belum terkonfigurasi.',
+            ], 500);
+        }
+
+        try {
+            $status    = Transaction::status($validated['order_id']);
+            $statusArr = is_object($status) ? (array) $status : (array) $status;
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans syncStatus gagal', [
+                'order_id' => $validated['order_id'],
+                'error'    => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Gagal mengecek status transaksi ke Midtrans.',
+            ], 422);
+        }
+
+        $transactionStatus = (string) ($statusArr['transaction_status'] ?? '');
+        $fraudStatus       = (string) ($statusArr['fraud_status'] ?? '');
+        $paymentType       = (string) ($statusArr['payment_type'] ?? 'midtrans');
+        $grossAmount       = (float) ($statusArr['gross_amount'] ?? 0);
+        $orderId           = (string) ($statusArr['order_id'] ?? $validated['order_id']);
+
+        $isLunas = $transactionStatus === 'settlement'
+            || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge');
+        $isGagal = in_array($transactionStatus, ['cancel', 'deny', 'expire'], true);
+
+        $userId    = (int) auth()->id();
+        $idTagihan = ! empty($validated['id_tagihan']) ? (int) $validated['id_tagihan'] : null;
+
+        if (! $idTagihan && preg_match('/^DIANDRA-(\d+)-/', $orderId, $matches)) {
+            $idTagihan = (int) $matches[1];
+        }
+
+        $tagihanRow = null;
+        if ($idTagihan) {
+            $tagihanRow = $this->queryTagihanOrangTua($userId)
+                ->where('tagihan.id_tagihan', $idTagihan)
+                ->first();
+        } elseif (! empty($validated['no_invoice']) && $validated['no_invoice'] !== '-') {
+            $tagihanRow = $this->queryTagihanOrangTua($userId)
+                ->whereRaw('TRIM(UPPER(tagihan.no_invoice)) = ?', [mb_strtoupper(trim($validated['no_invoice']))])
+                ->first();
+            $idTagihan = $tagihanRow->id_tagihan ?? null;
+        }
+
+        if (! $tagihanRow || ! $idTagihan) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Tagihan tidak ditemukan untuk akun ini.',
+            ], 404);
+        }
+
+        $statusDb = $this->simpanStatusTransaksi(
+            $idTagihan,
+            $orderId,
+            $paymentType,
+            $grossAmount,
+            $isLunas,
+            $isGagal
+        );
+
+        return response()->json([
+            'ok'                 => true,
+            'order_id'           => $orderId,
+            'transaction_status' => $transactionStatus,
+            'status_tagihan'     => $statusDb,
+        ]);
+    }
+
     public function callback(Request $request): JsonResponse
     {
-        $serverKey = config('midtrans.server_key') ?: config('services.midtrans.server_key');
+        $serverKey = $this->configureMidtrans();
 
         if (empty($serverKey)) {
             return response()->json(['message' => 'Server key belum diatur'], 500);
@@ -484,54 +658,14 @@ class PembayaranController extends Controller
 
             $isGagal = in_array($transactionStatus, ['cancel', 'deny', 'expire'], true);
 
-            if ($isLunas) {
-                Tagihan::where('id_tagihan', $idTagihan)->update([
-                    'status_tagihan' => 'Lunas',
-                ]);
-            }
-
-            if (Schema::hasTable('pembayaran')) {
-                $statusPembayaran = $isLunas ? 'Lunas' : ($isGagal ? 'Gagal' : 'Pending');
-                $payload = [];
-
-                if (Schema::hasColumn('pembayaran', 'id_tagihan')) {
-                    $payload['id_tagihan'] = $idTagihan;
-                }
-                if (Schema::hasColumn('pembayaran', 'order_id')) {
-                    $payload['order_id'] = $orderId;
-                }
-                if (Schema::hasColumn('pembayaran', 'metode_pembayaran')) {
-                    $payload['metode_pembayaran'] = $paymentType !== '' ? $paymentType : 'midtrans';
-                } elseif (Schema::hasColumn('pembayaran', 'metode')) {
-                    $payload['metode'] = $paymentType !== '' ? $paymentType : 'midtrans';
-                }
-                if (Schema::hasColumn('pembayaran', 'jumlah_bayar')) {
-                    $payload['jumlah_bayar'] = (float) $grossAmount;
-                } elseif (Schema::hasColumn('pembayaran', 'nominal')) {
-                    $payload['nominal'] = (float) $grossAmount;
-                }
-                if (Schema::hasColumn('pembayaran', 'status_pembayaran')) {
-                    $payload['status_pembayaran'] = $statusPembayaran;
-                } elseif (Schema::hasColumn('pembayaran', 'status')) {
-                    $payload['status'] = $statusPembayaran;
-                }
-                if ($isLunas) {
-                    if (Schema::hasColumn('pembayaran', 'tanggal_bayar')) {
-                        $payload['tanggal_bayar'] = now();
-                    } elseif (Schema::hasColumn('pembayaran', 'tanggal_pembayaran')) {
-                        $payload['tanggal_pembayaran'] = now();
-                    } elseif (Schema::hasColumn('pembayaran', 'paid_at')) {
-                        $payload['paid_at'] = now();
-                    }
-                }
-
-                if (! empty($payload) && Schema::hasColumn('pembayaran', 'order_id')) {
-                    DB::table('pembayaran')->updateOrInsert(
-                        ['order_id' => $orderId],
-                        $payload
-                    );
-                }
-            }
+            $this->simpanStatusTransaksi(
+                $idTagihan,
+                $orderId,
+                $paymentType,
+                (float) $grossAmount,
+                $isLunas,
+                $isGagal
+            );
         }
 
         return response()->json(['message' => 'OK']);
