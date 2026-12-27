@@ -7,6 +7,7 @@ use App\Models\Tagihan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -300,5 +301,73 @@ class TagihanController extends Controller
         return redirect()
             ->route('admin.tagihan.index')
             ->with('success', 'Data tagihan berhasil diperbarui.');
+    }
+
+    public function konfirmasiPembayaran(int $idPembayaran): RedirectResponse
+    {
+        $this->pastikanAdmin();
+
+        $pembayaran = DB::table('pembayaran')->where('id_pembayaran', $idPembayaran)->first();
+        if (! $pembayaran) {
+            return back()->with('error', 'Data pembayaran tidak ditemukan.');
+        }
+
+        DB::transaction(function () use ($pembayaran) {
+            $updateBayar = ['status_pembayaran' => 'Lunas'];
+            if (Schema::hasColumn('pembayaran', 'waktu_konfirmasi')) {
+                $updateBayar['waktu_konfirmasi'] = now();
+            }
+            if (Schema::hasColumn('pembayaran', 'dikonfirmasi_oleh')) {
+                $updateBayar['dikonfirmasi_oleh'] = auth()->id();
+            }
+
+            DB::table('pembayaran')
+                ->where('id_pembayaran', $pembayaran->id_pembayaran)
+                ->update($updateBayar);
+
+            $updateTagihan = ['status_tagihan' => 'Lunas'];
+            if (Schema::hasColumn('tagihan', 'updated_at')) {
+                $updateTagihan['updated_at'] = now();
+            }
+
+            Tagihan::where('id_tagihan', $pembayaran->id_tagihan)->update($updateTagihan);
+        });
+
+        return back()->with('success', 'Pembayaran berhasil dikonfirmasi (Lunas).');
+    }
+
+    public function tolakPembayaran(Request $request, int $idPembayaran): RedirectResponse
+    {
+        $this->pastikanAdmin();
+
+        $pembayaran = DB::table('pembayaran')->where('id_pembayaran', $idPembayaran)->first();
+        if (! $pembayaran) {
+            return back()->with('error', 'Data pembayaran tidak ditemukan.');
+        }
+
+        DB::transaction(function () use ($request, $pembayaran) {
+            $updateBayar = ['status_pembayaran' => 'Ditolak'];
+            if (Schema::hasColumn('pembayaran', 'catatan_admin')) {
+                $updateBayar['catatan_admin'] = $request->input('catatan_admin');
+            }
+            if (Schema::hasColumn('pembayaran', 'dikonfirmasi_oleh')) {
+                $updateBayar['dikonfirmasi_oleh'] = auth()->id();
+            }
+
+            DB::table('pembayaran')
+                ->where('id_pembayaran', $pembayaran->id_pembayaran)
+                ->update($updateBayar);
+
+            $tagihan = Tagihan::find($pembayaran->id_tagihan);
+            if ($tagihan && $tagihan->status_tagihan !== 'Lunas') {
+                $updateTagihan = ['status_tagihan' => 'Belum Lunas'];
+                if (Schema::hasColumn('tagihan', 'updated_at')) {
+                    $updateTagihan['updated_at'] = now();
+                }
+                $tagihan->update($updateTagihan);
+            }
+        });
+
+        return back()->with('success', 'Pembayaran ditolak dan tagihan dikembalikan ke Belum Lunas.');
     }
 }
