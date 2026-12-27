@@ -101,9 +101,12 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-// Midtrans callback (webhook publik, pastikan dikecualikan dari CSRF)
+// Midtrans Callback
 Route::post('/midtrans/callback', [PembayaranController::class, 'callback'])
     ->name('midtrans.callback');
+
+// Route Create Transaction
+Route::post('/create-transaction', [MidtransController::class, 'createTransaction']);
 
 // Login Admin
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -124,6 +127,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/pendaftaran/{id}/status', [AdminPendaftaranController::class, 'updateStatus'])->name('pendaftaran.updateStatus');
 
         // Kelola Tagihan & Pembayaran (Admin)
+        Route::post('/tagihan/pembayaran/{idPembayaran}/konfirmasi', [TagihanController::class, 'konfirmasiPembayaran'])
+            ->name('tagihan.pembayaran.konfirmasi');
+        Route::post('/tagihan/pembayaran/{idPembayaran}/tolak', [TagihanController::class, 'tolakPembayaran'])
+            ->name('tagihan.pembayaran.tolak');
         Route::resource('tagihan', TagihanController::class)->except(['destroy']);
 
         // Kelola Data Anak (Admin)

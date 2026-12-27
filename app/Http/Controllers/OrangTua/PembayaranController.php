@@ -18,6 +18,24 @@ use Midtrans\Transaction;
 class PembayaranController extends Controller
 {
     /**
+     * Mapping kode bank dari UI/modal ke channel VA Midtrans Snap.
+     */
+    private const BANK_PAYMENT_MAP = [
+        'bca'        => 'bca_va',
+        'bca_va'     => 'bca_va',
+        'bni'        => 'bni_va',
+        'bni_va'     => 'bni_va',
+        'bri'        => 'bri_va',
+        'bri_va'     => 'bri_va',
+        'mandiri'    => 'echannel',
+        'echannel'   => 'echannel',
+        'permata'    => 'permata_va',
+        'permata_va' => 'permata_va',
+        'cimb'       => 'cimb_va',
+        'cimb_va'    => 'cimb_va',
+    ];
+
+    /**
      * Query dasar tagihan milik orang tua yang sedang login
      * dan hanya untuk pendaftaran yang sudah berstatus Diterima.
      */
@@ -66,71 +84,73 @@ class PembayaranController extends Controller
         string $orderId,
         string $paymentType,
         float $grossAmount,
-        bool $isLunas,
-        bool $isGagal
+        bool $isPaidGateway,
+        bool $isGagal,
+        string $gatewayStatus = ''
     ): string {
-        $statusPembayaran = $isLunas ? 'Lunas' : ($isGagal ? 'Gagal' : 'Pending');
+        $statusPembayaran = $isPaidGateway
+            ? 'Menunggu Konfirmasi'
+            : ($isGagal ? 'Gagal' : 'Pending');
 
-        DB::transaction(function () use ($idTagihan, $orderId, $paymentType, $grossAmount, $isLunas, $statusPembayaran) {
-            if ($isLunas) {
-                $updateTagihan = ['status_tagihan' => 'Lunas'];
+        DB::transaction(function () use (
+            $idTagihan,
+            $orderId,
+            $paymentType,
+            $grossAmount,
+            $isPaidGateway,
+            $statusPembayaran,
+            $gatewayStatus
+        ) {
+            $existing = (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order'))
+                ? DB::table('pembayaran')->where('id_order', $orderId)->first()
+                : null;
+
+            $alreadyVerified = $existing && in_array($existing->status_pembayaran, ['Lunas', 'Diterima'], true);
+            $finalStatus     = $alreadyVerified ? $existing->status_pembayaran : $statusPembayaran;
+
+            if ($isPaidGateway && ! $alreadyVerified && Schema::hasTable('tagihan')) {
+                $updateTagihan = [
+                    'status_tagihan' => 'Menunggu Verifikasi',
+                ];
+
                 if (Schema::hasColumn('tagihan', 'updated_at')) {
                     $updateTagihan['updated_at'] = now();
                 }
 
-                Tagihan::where('id_tagihan', $idTagihan)->update($updateTagihan);
+                Tagihan::where('id_tagihan', $idTagihan)
+                    ->where('status_tagihan', '!=', 'Lunas')
+                    ->update($updateTagihan);
             }
 
-            if (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'order_id')) {
-                $payload = [];
+            if (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order')) {
+                $payload = [
+                    'id_tagihan'         => $idTagihan,
+                    'id_order'           => $orderId,
+                    'metode_pembayaran'  => $paymentType !== ''
+                        ? $paymentType
+                        : ($existing->metode_pembayaran ?? 'midtrans'),
+                    'nominal_pembayaran' => $grossAmount > 0
+                        ? $grossAmount
+                        : (float) ($existing->nominal_pembayaran ?? 0),
+                    'status_pembayaran'  => $finalStatus,
+                ];
 
-                if (Schema::hasColumn('pembayaran', 'id_tagihan')) {
-                    $payload['id_tagihan'] = $idTagihan;
-                }
-                if (Schema::hasColumn('pembayaran', 'order_id')) {
-                    $payload['order_id'] = $orderId;
-                }
-                if (Schema::hasColumn('pembayaran', 'metode_pembayaran')) {
-                    $payload['metode_pembayaran'] = $paymentType !== '' ? $paymentType : 'midtrans';
-                } elseif (Schema::hasColumn('pembayaran', 'metode')) {
-                    $payload['metode'] = $paymentType !== '' ? $paymentType : 'midtrans';
-                }
-                if (Schema::hasColumn('pembayaran', 'jumlah_bayar')) {
-                    $payload['jumlah_bayar'] = $grossAmount;
-                } elseif (Schema::hasColumn('pembayaran', 'nominal')) {
-                    $payload['nominal'] = $grossAmount;
-                }
-                if (Schema::hasColumn('pembayaran', 'status_pembayaran')) {
-                    $payload['status_pembayaran'] = $statusPembayaran;
-                } elseif (Schema::hasColumn('pembayaran', 'status')) {
-                    $payload['status'] = $statusPembayaran;
-                }
-                if ($isLunas) {
-                    if (Schema::hasColumn('pembayaran', 'tanggal_bayar')) {
-                        $payload['tanggal_bayar'] = now();
-                    } elseif (Schema::hasColumn('pembayaran', 'tanggal_pembayaran')) {
-                        $payload['tanggal_pembayaran'] = now();
-                    } elseif (Schema::hasColumn('pembayaran', 'paid_at')) {
-                        $payload['paid_at'] = now();
-                    }
-                }
-                if (Schema::hasColumn('pembayaran', 'updated_at')) {
-                    $payload['updated_at'] = now();
+                if (Schema::hasColumn('pembayaran', 'status_midtrans') && $gatewayStatus !== '') {
+                    $payload['status_midtrans'] = $gatewayStatus;
                 }
 
-                if (! empty($payload)) {
-                    $existing = DB::table('pembayaran')->where('order_id', $orderId)->first();
+                if (Schema::hasColumn('pembayaran', 'waktu_transaksi')) {
+                    $payload['waktu_transaksi'] = $isPaidGateway
+                        ? ($existing->waktu_transaksi ?? now())
+                        : ($existing->waktu_transaksi ?? null);
+                }
 
-                    if ($existing) {
-                        DB::table('pembayaran')
-                            ->where('order_id', $orderId)
-                            ->update($payload);
-                    } else {
-                        if (Schema::hasColumn('pembayaran', 'created_at') && ! isset($payload['created_at'])) {
-                            $payload['created_at'] = now();
-                        }
-                        DB::table('pembayaran')->insert($payload);
-                    }
+                if ($existing) {
+                    DB::table('pembayaran')
+                        ->where('id_order', $orderId)
+                        ->update($payload);
+                } else {
+                    DB::table('pembayaran')->insert($payload);
                 }
             }
         });
@@ -266,11 +286,13 @@ class PembayaranController extends Controller
                 ? Carbon::parse($tagihanAktif->periode_akhir)->locale('id')
                 : null;
 
+            $trxAktif = $pembayaranMap->get($tagihanAktif->id_tagihan);
+
             $tagihanBulanIni = [
                 'id_tagihan'  => $tagihanAktif->id_tagihan,
                 'no_tagihan'  => $tagihanAktif->no_invoice,
                 'periode'     => $periodeAwal ? $periodeAwal->translatedFormat('F Y') : '-',
-                'status'      => $tagihanAktif->status_tagihan,
+                'status'      => $trxAktif->status_pembayaran ?? $tagihanAktif->status_tagihan,
                 'jatuh_tempo' => $periodeAkhir ? $periodeAkhir->translatedFormat('d F Y') : '-',
                 'total'       => (float) $tagihanAktif->jumlah_tagihan,
             ];
@@ -293,19 +315,20 @@ class PembayaranController extends Controller
             $rawTanggal = $trx->tanggal_bayar
                 ?? $trx->tanggal_pembayaran
                 ?? $trx->paid_at
+                ?? $trx->waktu_transaksi
                 ?? $trx->created_at
                 ?? ($periodeAwal ? $periodeAwal->format('Y-m-d') : '-');
 
             return [
                 'id_tagihan' => $row->id_tagihan,
                 'no_tagihan' => $row->no_invoice,
-                'order_id'   => $trx->order_id ?? null,
+                'order_id'   => $trx->id_order ?? ($trx->order_id ?? null),
                 'tanggal'    => $rawTanggal !== '-' ? substr((string) $rawTanggal, 0, 10) : '-',
                 'periode'    => $teksPeriode,
                 'paket'      => $row->nama_anak . ' · ' . $row->jenis_tagihan,
                 'metode'     => $trx->metode_pembayaran ?? $trx->metode ?? '-',
                 'nominal'    => (float) $row->jumlah_tagihan,
-                'status'     => $row->status_tagihan,
+                'status'     => $trx->status_pembayaran ?? $row->status_tagihan,
             ];
         })->values()->all();
 
@@ -351,7 +374,7 @@ class PembayaranController extends Controller
                 'id'        => 'transfer_bank',
                 'nama'      => 'Transfer Bank',
                 'deskripsi' => 'Pembayaran melalui Virtual Account bank',
-                'detail'    => 'Mendukung pembayaran VA BCA, Mandiri, BNI, BRI, dan bank lainnya melalui Midtrans.',
+                'detail'    => 'Mendukung pembayaran VA BCA, Mandiri, BNI, BRI, Permata, dan CIMB melalui Midtrans.',
             ],
             [
                 'id'        => 'kartu_kredit_debit',
@@ -367,21 +390,40 @@ class PembayaranController extends Controller
             ],
         ];
 
-        return view('orangtua.pembayaran.rincian-pembayaran', compact('rincian', 'metodePembayaran'));
+        $banks = [
+            ['code' => 'bca',     'name' => 'Bank BCA'],
+            ['code' => 'bni',     'name' => 'Bank BNI'],
+            ['code' => 'bri',     'name' => 'Bank BRI'],
+            ['code' => 'mandiri', 'name' => 'Bank Mandiri'],
+            ['code' => 'permata', 'name' => 'Bank Permata'],
+            ['code' => 'cimb',    'name' => 'CIMB Niaga'],
+        ];
+
+        $selectedBank = 'bca';
+
+        return view('orangtua.pembayaran.rincian-pembayaran', compact(
+            'rincian',
+            'metodePembayaran',
+            'banks',
+            'selectedBank'
+        ));
     }
 
     public function pilihBank(Request $request): View
     {
         $banks = [
-            ['code' => 'seabank', 'name' => 'SeaBank'],
             ['code' => 'bca',     'name' => 'Bank BCA'],
-            ['code' => 'mandiri', 'name' => 'Bank Mandiri'],
             ['code' => 'bni',     'name' => 'Bank BNI'],
             ['code' => 'bri',     'name' => 'Bank BRI'],
-            ['code' => 'lainnya', 'name' => 'Bank Lainnya'],
+            ['code' => 'mandiri', 'name' => 'Bank Mandiri'],
+            ['code' => 'permata', 'name' => 'Bank Permata'],
+            ['code' => 'cimb',    'name' => 'CIMB Niaga'],
         ];
 
-        $selectedBank = $request->query('bank', 'bri');
+        $rawBank      = strtolower(trim((string) $request->query('bank', 'bca')));
+        $selectedBank = array_key_exists($rawBank, self::BANK_PAYMENT_MAP)
+            ? str_replace('_va', '', $rawBank)
+            : 'bca';
 
         return view('orangtua.pembayaran.pilih-bank', compact('banks', 'selectedBank'));
     }
@@ -389,7 +431,7 @@ class PembayaranController extends Controller
     public function instruksi(Request $request): View
     {
         $userId   = (int) auth()->id();
-        $bankCode = $request->query('bank', 'bri');
+        $bankCode = strtolower(trim((string) $request->query('bank', 'bri')));
         $invoice  = trim((string) $request->query('invoice', ''));
 
         $mapBank = [
@@ -398,6 +440,8 @@ class PembayaranController extends Controller
             'mandiri' => 'Bank Mandiri',
             'bni'     => 'Bank BNI',
             'bri'     => 'Bank BRI',
+            'permata' => 'Bank Permata',
+            'cimb'    => 'CIMB Niaga',
             'lainnya' => 'Bank Lainnya',
         ];
 
@@ -434,7 +478,6 @@ class PembayaranController extends Controller
     {
         $userId  = (int) auth()->id();
         $invoice = trim((string) ($request->query('invoice') ?? $request->input('no_tagihan', '')));
-
         $nominal = (int) $request->input('nominal', 0);
 
         if ($invoice !== '') {
@@ -450,7 +493,6 @@ class PembayaranController extends Controller
         return view('orangtua.pembayaran.pembayaran-berhasil', compact('nominal'));
     }
 
-    // Midtrans
     public function buatSnapToken(Request $request): JsonResponse
     {
         $serverKey = $this->configureMidtrans();
@@ -497,15 +539,27 @@ class PembayaranController extends Controller
             ], 422);
         }
 
-        $metode = $request->input('metode_pembayaran', 'transfer_bank');
-        $bank   = $request->input('bank', 'bri');
+        $metode = (string) $request->input('metode_pembayaran', 'transfer_bank');
+        $bank   = strtolower(trim((string) $request->input('bank', 'bca')));
+
+        $bankChannel = null;
+        if ($metode === 'transfer_bank') {
+            if ($bank === '' || $bank === 'lainnya') {
+                $bankChannel = 'bca_va';
+            } elseif (! isset(self::BANK_PAYMENT_MAP[$bank])) {
+                return response()->json([
+                    'message' => 'Pilihan bank tidak valid.',
+                ], 422);
+            } else {
+                $bankChannel = self::BANK_PAYMENT_MAP[$bank];
+            }
+        }
 
         $enabledPayments = match ($metode) {
             'qris'               => ['qris'],
             'kartu_kredit_debit' => ['credit_card'],
-            default              => in_array($bank, ['bca', 'mandiri', 'bni', 'bri'], true)
-                ? [$bank . '_va']
-                : ['bank_transfer'],
+            'transfer_bank'      => [$bankChannel],
+            default              => ['bca_va'],
         };
 
         $orderId = $tagihan
@@ -526,6 +580,33 @@ class PembayaranController extends Controller
 
         try {
             $snapToken = Snap::getSnapToken($params);
+
+            if ($tagihan && Schema::hasTable('pembayaran')) {
+                $existing = Schema::hasColumn('pembayaran', 'id_order')
+                    ? DB::table('pembayaran')->where('id_order', $orderId)->first()
+                    : null;
+
+                $dataPembayaran = [
+                    'id_tagihan'         => $tagihan->id_tagihan,
+                    'snap_token'         => $snapToken,
+                    'metode_pembayaran'  => $metode === 'transfer_bank'
+                        ? ($bank !== '' ? $bank : $bankChannel)
+                        : $metode,
+                    'nominal_pembayaran' => $grossAmount,
+                    'status_pembayaran'  => ($existing && in_array($existing->status_pembayaran, ['Lunas', 'Diterima', 'Menunggu Konfirmasi'], true))
+                        ? $existing->status_pembayaran
+                        : 'Pending',
+                ];
+
+                if (Schema::hasColumn('pembayaran', 'waktu_transaksi')) {
+                    $dataPembayaran['waktu_transaksi'] = $existing->waktu_transaksi ?? null;
+                }
+
+                DB::table('pembayaran')->updateOrInsert(
+                    ['id_order' => $orderId],
+                    $dataPembayaran
+                );
+            }
 
             return response()->json([
                 'snap_token' => $snapToken,
@@ -577,7 +658,7 @@ class PembayaranController extends Controller
         $grossAmount       = (float) ($statusArr['gross_amount'] ?? 0);
         $orderId           = (string) ($statusArr['order_id'] ?? $validated['order_id']);
 
-        $isLunas = $transactionStatus === 'settlement'
+        $isPaidGateway = $transactionStatus === 'settlement'
             || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge');
         $isGagal = in_array($transactionStatus, ['cancel', 'deny', 'expire'], true);
 
@@ -612,15 +693,16 @@ class PembayaranController extends Controller
             $orderId,
             $paymentType,
             $grossAmount,
-            $isLunas,
-            $isGagal
+            $isPaidGateway,
+            $isGagal,
+            $transactionStatus
         );
 
         return response()->json([
             'ok'                 => true,
             'order_id'           => $orderId,
             'transaction_status' => $transactionStatus,
-            'status_tagihan'     => $statusDb,
+            'status_pembayaran'  => $statusDb,
         ]);
     }
 
@@ -653,7 +735,7 @@ class PembayaranController extends Controller
         }
 
         if ($idTagihan !== null) {
-            $isLunas = $transactionStatus === 'settlement'
+            $isPaidGateway = $transactionStatus === 'settlement'
                 || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge');
 
             $isGagal = in_array($transactionStatus, ['cancel', 'deny', 'expire'], true);
@@ -663,8 +745,9 @@ class PembayaranController extends Controller
                 $orderId,
                 $paymentType,
                 (float) $grossAmount,
-                $isLunas,
-                $isGagal
+                $isPaidGateway,
+                $isGagal,
+                $transactionStatus
             );
         }
 
