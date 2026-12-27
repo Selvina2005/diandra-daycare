@@ -4,9 +4,79 @@
 
 @section('content')
 @php
-    $riwayat = $riwayat ?? [];
-    $totalTerbayar = (float) ($totalTerbayar ?? 0);
-    $tagihanBulanIni = $tagihanBulanIni ?? null;
+    $rawRiwayat = $riwayat ?? [];
+    $riwayatList = collect($rawRiwayat)->map(function ($row) {
+        $item = is_array($row) ? $row : (array) $row;
+
+        $rawStatus = (string) ($item['status'] ?? $item['status_tagihan'] ?? $item['status_pembayaran'] ?? 'Belum Lunas');
+        $statusNorm = strtolower(trim($rawStatus));
+        $isLunas = in_array($statusNorm, ['lunas', 'settlement', 'capture', 'paid', 'berhasil'], true);
+
+        $tanggalRaw = $item['tanggal'] ?? $item['tanggal_bayar'] ?? $item['created_at'] ?? null;
+        $tanggalTampil = '-';
+        if (!empty($tanggalRaw)) {
+            try {
+                $tanggalTampil = \Illuminate\Support\Carbon::parse($tanggalRaw)
+                    ->timezone('Asia/Jakarta')
+                    ->translatedFormat('d M Y');
+            } catch (\Throwable $e) {
+                $tanggalTampil = (string) $tanggalRaw;
+            }
+        }
+
+        $nominal = (float) ($item['nominal']
+            ?? $item['jumlah_bayar']
+            ?? $item['jumlah_tagihan']
+            ?? $item['total']
+            ?? 0);
+
+        return [
+            'no_tagihan' => (string) ($item['no_tagihan'] ?? $item['no_invoice'] ?? $item['order_id'] ?? '-'),
+            'tanggal'    => $tanggalTampil,
+            'periode'    => (string) ($item['periode'] ?? $item['jenis_tagihan'] ?? 'Tagihan'),
+            'paket'      => (string) ($item['paket'] ?? $item['paket_layanan'] ?? '-'),
+            'metode'     => (string) ($item['metode'] ?? $item['metode_pembayaran'] ?? 'Midtrans Snap'),
+            'nominal'    => $nominal,
+            'status'     => $isLunas ? 'Lunas' : ($rawStatus !== '' ? $rawStatus : 'Belum Lunas'),
+            'is_lunas'   => $isLunas,
+            'order_id'   => $item['order_id'] ?? null,
+        ];
+    });
+
+    $totalTerbayar = isset($totalTerbayar)
+        ? (float) $totalTerbayar
+        : (float) $riwayatList->where('is_lunas', true)->sum('nominal');
+
+    $tagihanAktif = null;
+    if (!empty($tagihanBulanIni)) {
+        $t = is_array($tagihanBulanIni) ? $tagihanBulanIni : (array) $tagihanBulanIni;
+        $tStatusRaw = (string) ($t['status'] ?? $t['status_tagihan'] ?? 'Belum Lunas');
+        $tNorm = strtolower(trim($tStatusRaw));
+        $tLunas = in_array($tNorm, ['lunas', 'settlement', 'capture', 'paid', 'berhasil'], true);
+
+        $jtRaw = $t['jatuh_tempo'] ?? $t['periode_akhir'] ?? null;
+        $jtTampil = '-';
+        if (!empty($jtRaw)) {
+            try {
+                $jtTampil = \Illuminate\Support\Carbon::parse($jtRaw)
+                    ->timezone('Asia/Jakarta')
+                    ->translatedFormat('d M Y');
+            } catch (\Throwable $e) {
+                $jtTampil = (string) $jtRaw;
+            }
+        }
+
+        $tagihanAktif = [
+            'no_tagihan'  => (string) ($t['no_tagihan'] ?? $t['no_invoice'] ?? ''),
+            'periode'     => (string) ($t['periode'] ?? $t['jenis_tagihan'] ?? 'Bulan Ini'),
+            'status'      => $tLunas ? 'Lunas' : ($tStatusRaw !== '' ? $tStatusRaw : 'Belum Lunas'),
+            'is_lunas'    => $tLunas,
+            'total'       => (float) ($t['total'] ?? $t['jumlah_tagihan'] ?? 0),
+            'jatuh_tempo' => $jtTampil,
+        ];
+    }
+
+    $invoiceHighlight = (string) request('invoice', '');
     $user = auth()->user();
     $namaAkun = $user->nama_lengkap ?? $user->name ?? 'Ayah & Bunda';
 @endphp
@@ -38,13 +108,13 @@
                     </p>
                 </div>
 
-                @if (!empty($tagihanBulanIni['no_tagihan']))
-                    <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $tagihanBulanIni['no_tagihan']]) }}"
+                @if (!empty($tagihanAktif['no_tagihan']))
+                    <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $tagihanAktif['no_tagihan']]) }}"
                        class="group inline-flex items-center gap-3 bg-[#F7F4EE] hover:bg-[#FCEEF3] border border-[#E3DACB] hover:border-[#EAB8C9] rounded-2xl px-4 py-3 transition shrink-0">
                         <div class="text-left">
                             <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Invoice Aktif</span>
                             <span class="font-mono text-xs font-extrabold text-[#24476E] group-hover:text-[#C43E6D]">
-                                {{ $tagihanBulanIni['no_tagihan'] }}
+                                {{ $tagihanAktif['no_tagihan'] }}
                             </span>
                         </div>
                         <span class="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-xs font-bold text-slate-700 group-hover:translate-x-0.5 transition">
@@ -75,30 +145,29 @@
             </div>
 
             <div class="md:col-span-7 bg-white rounded-3xl border border-[#E6DFD3] p-6 flex flex-col justify-between shadow-[0_12px_28px_-22px_rgba(15,23,42,0.2)]">
-                @if ($tagihanBulanIni)
-                    @php $isBulanIniLunas = ($tagihanBulanIni['status'] ?? '') === 'Lunas'; @endphp
+                @if ($tagihanAktif)
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-2.5 h-2.5 rounded-full {{ $isBulanIniLunas ? 'bg-emerald-500' : 'bg-[#D84F7D]' }}"></span>
-                            <span class="text-xs font-extrabold text-slate-800">Tagihan · {{ $tagihanBulanIni['periode'] }}</span>
+                            <span class="w-2.5 h-2.5 rounded-full {{ $tagihanAktif['is_lunas'] ? 'bg-emerald-500' : 'bg-[#D84F7D]' }}"></span>
+                            <span class="text-xs font-extrabold text-slate-800">Tagihan · {{ $tagihanAktif['periode'] }}</span>
                         </div>
-                        <span class="text-[11px] font-bold px-3 py-0.5 rounded-full {{ $isBulanIniLunas ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
-                            {{ $tagihanBulanIni['status'] }}
+                        <span class="text-[11px] font-bold px-3 py-0.5 rounded-full {{ $tagihanAktif['is_lunas'] ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                            {{ $tagihanAktif['status'] }}
                         </span>
                     </div>
 
                     <div class="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                         <div>
                             <p class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-                                Rp {{ number_format($tagihanBulanIni['total'], 0, ',', '.') }}
+                                Rp {{ number_format($tagihanAktif['total'], 0, ',', '.') }}
                             </p>
                             <p class="text-xs text-slate-500 mt-1">
-                                Jatuh tempo <strong class="text-slate-700">{{ $tagihanBulanIni['jatuh_tempo'] }}</strong> · Midtrans Snap
+                                Jatuh tempo <strong class="text-slate-700">{{ $tagihanAktif['jatuh_tempo'] }}</strong> · Midtrans Snap
                             </p>
                         </div>
 
-                        @if (! $isBulanIniLunas)
-                            <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $tagihanBulanIni['no_tagihan']]) }}"
+                        @if (! $tagihanAktif['is_lunas'] && !empty($tagihanAktif['no_tagihan']))
+                            <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $tagihanAktif['no_tagihan']]) }}"
                                class="inline-flex items-center justify-center gap-2 bg-[#D84F7D] hover:bg-[#C13C69] text-white text-xs font-extrabold px-5 py-3 rounded-2xl shadow-[0_10px_20px_-10px_rgba(216,79,125,0.8)] transition shrink-0">
                                 <span>Bayar Sekarang</span>
                                 <span aria-hidden="true">→</span>
@@ -120,7 +189,7 @@
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-extrabold text-slate-900">Daftar Transaksi</h2>
                 <span class="text-[11px] font-bold text-slate-500 bg-[#F7F4EE] px-3 py-1 rounded-full tabular-nums">
-                    {{ count($riwayat) }} invoice
+                    {{ $riwayatList->count() }} invoice
                 </span>
             </div>
 
@@ -138,11 +207,20 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
-                        @forelse ($riwayat as $item)
-                            @php $isLunas = ($item['status'] ?? '') === 'Lunas'; @endphp
-                            <tr class="hover:bg-[#FCF9F4] transition">
+                        @forelse ($riwayatList as $item)
+                            @php
+                                $isHighlight = $invoiceHighlight !== '' && $item['no_tagihan'] === $invoiceHighlight;
+                                $statusLower = strtolower($item['status']);
+                                $isGagal = in_array($statusLower, ['gagal', 'expired', 'expire', 'cancel', 'deny'], true);
+                            @endphp
+                            <tr class="transition {{ $isHighlight ? 'bg-[#FCEEF3]/60' : 'hover:bg-[#FCF9F4]' }}">
                                 <td class="py-4 px-6 font-mono font-bold text-[#24476E] whitespace-nowrap">
                                     {{ $item['no_tagihan'] }}
+                                    @if (!empty($item['order_id']) && $item['order_id'] !== $item['no_tagihan'])
+                                        <span class="block font-sans text-[10px] font-normal text-slate-400">
+                                            Order: {{ $item['order_id'] }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-4 px-4 text-slate-500 tabular-nums whitespace-nowrap">
                                     {{ $item['tanggal'] }}
@@ -158,17 +236,33 @@
                                     Rp {{ number_format($item['nominal'], 0, ',', '.') }}
                                 </td>
                                 <td class="py-4 px-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full {{ $isLunas ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
-                                        <span class="w-1.5 h-1.5 rounded-full {{ $isLunas ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
-                                        {{ $item['status'] }}
-                                    </span>
+                                    @if ($item['is_lunas'])
+                                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            {{ $item['status'] }}
+                                        </span>
+                                    @elseif ($isGagal)
+                                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-50 text-red-700">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                            {{ $item['status'] }}
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                            {{ $item['status'] }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-4 px-6 text-right whitespace-nowrap">
-                                    <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $item['no_tagihan']]) }}"
-                                       class="inline-flex items-center gap-1 text-[11px] font-extrabold px-3.5 py-1.5 rounded-xl transition {{ $isLunas ? 'text-slate-600 hover:bg-slate-100' : 'bg-[#24476E] hover:bg-[#1B3654] text-white' }}">
-                                        <span>{{ $isLunas ? 'Detail' : 'Bayar' }}</span>
-                                        <span aria-hidden="true">→</span>
-                                    </a>
+                                    @if ($item['no_tagihan'] !== '-')
+                                        <a href="{{ route('orangtua.pembayaran.index', ['invoice' => $item['no_tagihan']]) }}"
+                                           class="inline-flex items-center gap-1 text-[11px] font-extrabold px-3.5 py-1.5 rounded-xl transition {{ $item['is_lunas'] ? 'text-slate-600 hover:bg-slate-100' : 'bg-[#24476E] hover:bg-[#1B3654] text-white' }}">
+                                            <span>{{ $item['is_lunas'] ? 'Detail' : 'Bayar' }}</span>
+                                            <span aria-hidden="true">→</span>
+                                        </a>
+                                    @else
+                                        <span class="text-[11px] text-slate-400">-</span>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

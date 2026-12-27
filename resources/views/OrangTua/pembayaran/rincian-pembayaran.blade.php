@@ -35,6 +35,12 @@
             'detail'    => 'GoPay, OVO, DANA, ShopeePay, dan mobile banking berlogo QRIS.',
         ],
     ];
+
+    $isProduction = (bool) (config('midtrans.is_production') ?? config('services.midtrans.is_production', false));
+    $snapJsUrl    = $isProduction
+        ? 'https://app.midtrans.com/snap/snap.js'
+        : 'https://app.sandbox.midtrans.com/snap/snap.js';
+    $clientKey    = config('midtrans.client_key') ?: config('services.midtrans.client_key');
 @endphp
 
 <div class="min-h-screen bg-[#F7F4EE] py-10 px-4 sm:px-6">
@@ -160,8 +166,7 @@
     </div>
 </div>
 
-<script src="https://app.sandbox.midtrans.com/snap/snap.js"
-        data-client-key="{{ config('midtrans.client_key') ?: config('services.midtrans.client_key') }}"></script>
+<script src="{{ $snapJsUrl }}" data-client-key="{{ $clientKey }}"></script>
 
 <script>
     function pilihMetode(id) {
@@ -222,14 +227,25 @@
                 return;
             }
 
+            const idTagihan = document.getElementById('id_tagihan_input').value || null;
+            const noInvoice = document.getElementById('no_invoice_input').value || '';
+            const nominal = Number(document.getElementById('nominal_input').value) || 0;
+
+            if (nominal <= 0) {
+                showError('Nominal pembayaran tidak valid.');
+                return;
+            }
+
             setLoading(true);
 
             try {
                 const payload = {
-                    id_tagihan: document.getElementById('id_tagihan_input').value || null,
-                    no_invoice: document.getElementById('no_invoice_input').value || '',
+                    id_tagihan: idTagihan,
+                    no_invoice: noInvoice,
+                    order_id: (noInvoice && noInvoice !== '-') ? noInvoice : ('DIANDRA-' + Date.now()),
+                    gross_amount: nominal,
+                    nominal: nominal,
                     metode_pembayaran: document.getElementById('metode_pembayaran_input').value,
-                    nominal: Number(document.getElementById('nominal_input').value) || 0,
                     catatan: document.getElementById('catatan').value,
                 };
 
@@ -238,27 +254,28 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
                     },
                     body: JSON.stringify(payload),
                 });
 
                 const data = await response.json();
+                const snapToken = data.snap_token || data.token;
 
-                if (!response.ok || !data.snap_token) {
+                if (!response.ok || !snapToken) {
                     showError(data.message || 'Gagal membuat transaksi Midtrans.');
                     setLoading(false);
                     return;
                 }
 
-                window.snap.pay(data.snap_token, {
+                window.snap.pay(snapToken, {
                     onSuccess: function (result) {
                         const url = new URL("{{ route('orangtua.pembayaran.berhasil') }}");
                         const orderId = result?.order_id || data.order_id;
-                        const noInvoice = data.no_invoice || document.getElementById('no_invoice_input').value;
+                        const invoice = data.no_invoice || noInvoice;
 
                         if (orderId) url.searchParams.set('order_id', orderId);
-                        if (noInvoice && noInvoice !== '-') url.searchParams.set('invoice', noInvoice);
+                        if (invoice && invoice !== '-') url.searchParams.set('invoice', invoice);
                         window.location.href = url.toString();
                     },
                     onPending: function (result) {

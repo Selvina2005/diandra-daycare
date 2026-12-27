@@ -4,36 +4,84 @@
 
 @section('content')
 @php
-    $pembayaran = $pembayaran ?? [
-        'bank_nama'       => 'Bank BRI',
-        'no_rekening'     => '128 1238 2342 1234',
-        'total_bayar'     => 3000000,
-        'sisa_waktu'      => '23 jam 59 menit 29 detik',
-        'jatuh_tempo'     => 'Jatuh tempo 5 Desember 2026',
-        'jam_jatuh_tempo' => '23.48',
-        'no_tagihan'      => 'INV-2026-001',
-    ];
+    $data = is_array($pembayaran ?? null) ? $pembayaran : (array) ($pembayaran ?? []);
+
+    $bankKode = strtolower((string) ($data['bank_kode'] ?? $data['bank'] ?? request('bank', 'bri')));
+    $bankNama = $data['bank_nama']
+        ?? $data['payment_type']
+        ?? match ($bankKode) {
+            'bca'     => 'Bank BCA',
+            'bni'     => 'Bank BNI',
+            'mandiri' => 'Bank Mandiri',
+            'permata' => 'Bank Permata',
+            'qris'    => 'QRIS',
+            default   => 'Bank BRI',
+        };
+
+    $noRekening = $data['no_rekening']
+        ?? $data['va_number']
+        ?? $data['bill_key']
+        ?? '-';
+
+    $totalBayar = (int) ($data['total_bayar']
+        ?? $data['jumlah_bayar']
+        ?? $data['jumlah_tagihan']
+        ?? $data['gross_amount']
+        ?? 0);
+
+    $noTagihan = $data['no_tagihan']
+        ?? $data['no_invoice']
+        ?? request('invoice', '-');
+
+    $orderId = $data['order_id']
+        ?? $data['midtrans_order_id']
+        ?? ($noTagihan !== '-' ? $noTagihan : '');
+
+    $statusBayar = strtolower((string) ($data['status_pembayaran'] ?? $data['status_tagihan'] ?? 'pending'));
+
+    $jatuhTempoFormatted = '-';
+    $jamJatuhTempo = '-';
+    if (!empty($data['jatuh_tempo']) || !empty($data['expiry_time'])) {
+        try {
+            $dt = \Illuminate\Support\Carbon::parse($data['jatuh_tempo'] ?? $data['expiry_time'])
+                ->timezone('Asia/Jakarta');
+            $jatuhTempoFormatted = 'Jatuh tempo ' . $dt->translatedFormat('j F Y');
+            $jamJatuhTempo = $dt->format('H.i') . ' WIB';
+        } catch (\Throwable $e) {
+            $jatuhTempoFormatted = (string) ($data['jatuh_tempo'] ?? $data['expiry_time']);
+            $jamJatuhTempo = (string) ($data['jam_jatuh_tempo'] ?? '');
+        }
+    } else {
+        $jatuhTempoFormatted = $data['jatuh_tempo_teks'] ?? 'Menunggu jadwal jatuh tempo';
+        $jamJatuhTempo = $data['jam_jatuh_tempo'] ?? '-';
+    }
+
+    $sisaWaktu = $data['sisa_waktu'] ?? 'Menunggu konfirmasi Midtrans';
 
     $petunjuk = [
         'Petunjuk Pembayaran mBanking' => [
-            'Buka aplikasi mobile banking bank Anda lalu pilih menu Transfer / Virtual Account.',
-            'Masukkan nomor rekening/VA yang tertera di atas.',
-            'Pastikan nominal sesuai total tagihan, lalu konfirmasi PIN.',
+            "Buka aplikasi mobile banking {$bankNama} lalu pilih menu Transfer / Virtual Account.",
+            'Masukkan nomor Virtual Account/kode pembayaran yang tertera di atas.',
+            'Pastikan nominal sesuai total tagihan, lalu selesaikan konfirmasi pembayaran.',
         ],
         'Petunjuk Transfer ATM' => [
             'Masukkan kartu ATM dan PIN Anda.',
-            'Pilih Transaksi Lainnya > Transfer > ke Rekening Bank/VA.',
-            'Masukkan nomor rekening tujuan dan nominal, lalu simpan struk.',
+            'Pilih Transaksi Lainnya > Transfer > ke Rekening Bank/Virtual Account.',
+            'Masukkan nomor tujuan dan nominal, lalu simpan bukti transaksi.',
         ],
         'Petunjuk Transfer Mini ATM / EDC' => [
-            'Kunjungi agen bank terdekat dengan membawa nomor rekening tujuan.',
-            'Informasikan nominal pembayaran kepada petugas dan cek ulang nama penerima.',
+            'Kunjungi agen atau cabang terdekat dengan membawa nomor tujuan pembayaran.',
+            'Informasikan nominal tagihan dan pastikan nama penerima sesuai Diandra Daycare.',
         ],
         'Petunjuk Transfer Setor Tunai' => [
-            'Datang ke cabang bank terdekat dan isi slip setor tunai.',
-            'Cantumkan nomor rekening tujuan serta nama penerima yang sesuai.',
+            'Datang ke cabang bank terdekat bila kanal mendukung setor tunai.',
+            'Cantumkan nomor tujuan serta referensi invoice ' . ($noTagihan !== '-' ? $noTagihan : 'tagihan Anda') . '.',
         ],
     ];
+
+    $actionCekStatus = \Illuminate\Support\Facades\Route::has('orangtua.pembayaran.cek-status')
+        ? route('orangtua.pembayaran.cek-status')
+        : route('orangtua.pembayaran.riwayat');
 @endphp
 
 <div class="min-h-screen bg-[#FDF8EE] py-8 px-4 flex items-start justify-center">
@@ -41,20 +89,25 @@
 
         {{-- TOPBAR --}}
         <div class="relative flex items-center justify-center pb-2">
-            <a href="{{ route('orangtua.pembayaran.pilih-bank', ['bank' => request('bank', 'bri')]) }}"
+            <a href="{{ route('orangtua.pembayaran.pilih-bank', ['bank' => $bankKode, 'invoice' => $noTagihan !== '-' ? $noTagihan : null]) }}"
                class="absolute left-0 text-[#D84F7D] hover:opacity-80">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                 </svg>
             </a>
-            <h1 class="text-sm font-extrabold text-slate-800">Pembayaran</h1>
+            <div class="text-center">
+                <h1 class="text-sm font-extrabold text-slate-800">Pembayaran</h1>
+                @if ($noTagihan !== '-')
+                    <p class="font-mono text-[10px] text-slate-500">{{ $noTagihan }}</p>
+                @endif
+            </div>
         </div>
 
         {{-- TOTAL PEMBAYARAN --}}
         <div class="bg-[#FAF5EB] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
             <span class="text-xs font-semibold text-slate-700">Total Pembayaran</span>
-            <span class="text-xs font-extrabold text-[#D99B26] whitespace-nowrap">
-                Rp {{ number_format($pembayaran['total_bayar'], 0, ',', '.') }}
+            <span class="text-xs font-extrabold text-[#D99B26] whitespace-nowrap tabular-nums">
+                Rp {{ number_format($totalBayar, 0, ',', '.') }}
             </span>
         </div>
 
@@ -62,42 +115,47 @@
         <div class="bg-[#FAF5EB] rounded-2xl px-4 py-3.5 flex items-start justify-between gap-3">
             <span class="text-xs font-semibold text-slate-700">Bayar dalam</span>
             <div class="text-right">
-                <p class="text-[11px] font-bold text-[#D99B26]">{{ $pembayaran['sisa_waktu'] }}</p>
-                <p class="text-[10px] font-semibold text-slate-600 mt-0.5">{{ $pembayaran['jatuh_tempo'] }}</p>
-                <p class="text-[10px] font-bold text-slate-700">{{ $pembayaran['jam_jatuh_tempo'] }}</p>
+                <p class="text-[11px] font-bold text-[#D99B26]">{{ $sisaWaktu }}</p>
+                <p class="text-[10px] font-semibold text-slate-600 mt-0.5">{{ $jatuhTempoFormatted }}</p>
+                <p class="text-[10px] font-bold text-slate-700">{{ $jamJatuhTempo }}</p>
             </div>
         </div>
 
-        {{-- DETAIL REKENING --}}
+        {{-- DETAIL REKENING / VA --}}
         <div class="bg-[#FAF5EB] rounded-2xl p-4 space-y-2.5">
-            <h2 class="text-xs font-extrabold text-slate-800 pb-2 border-b border-[#EAD9B7]">
-                {{ $pembayaran['bank_nama'] }}
-            </h2>
-
-            <div class="flex items-center justify-between">
-                <span class="text-[10px] text-slate-500">No. Rekening</span>
-                <button type="button"
-                        onclick="salinRekening('{{ $pembayaran['no_rekening'] }}')"
-                        id="btn-salin"
-                        class="text-[11px] font-bold text-[#16A34A] hover:underline">
-                    Salin
-                </button>
+            <div class="flex items-center justify-between pb-2 border-b border-[#EAD9B7]">
+                <h2 class="text-xs font-extrabold text-slate-800">{{ $bankNama }}</h2>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ in_array($statusBayar, ['lunas', 'settlement', 'capture']) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
+                    {{ strtoupper($statusBayar) }}
+                </span>
             </div>
 
-            <div id="no-rekening" class="text-sm font-extrabold tracking-wide text-[#D99B26] pb-2 border-b border-slate-200">
-                {{ $pembayaran['no_rekening'] }}
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] text-slate-500">No. Rekening / VA</span>
+                @if ($noRekening !== '-')
+                    <button type="button"
+                            onclick="salinRekening(@js($noRekening))"
+                            id="btn-salin"
+                            class="text-[11px] font-bold text-[#16A34A] hover:underline">
+                        Salin
+                    </button>
+                @endif
+            </div>
+
+            <div id="no-rekening" class="text-sm font-extrabold tracking-wide text-[#D99B26] pb-2 border-b border-slate-200 break-all">
+                {{ $noRekening }}
             </div>
 
             <p class="text-[10px] font-semibold text-[#16A34A]">
-                pemeriksaan verifikasi kurang dari 10 menit setelah pembayaran terinput
+                Verifikasi status otomatis melalui notifikasi/API Midtrans setelah pembayaran terkonfirmasi.
             </p>
 
             <p class="text-[10px] text-slate-600 leading-relaxed">
-                Biaya admin ke Virtual Account bebas administrasi & tanpa potongan kembali dengan Diandra Daycare agar sama tetap sama
+                Pastikan nominal sesuai tagihan Diandra Daycare. Status tagihan di dashboard admin akan berubah menjadi Lunas setelah transaksi terverifikasi.
             </p>
 
             <p class="text-[10px] font-bold text-slate-800 pt-1">
-                Hanya menerima dari {{ $pembayaran['bank_nama'] }}
+                Kanal aktif: {{ $bankNama }}
             </p>
         </div>
 
@@ -123,14 +181,17 @@
             @endforeach
         </div>
 
-        {{-- TOMBOL OKE --}}
-        <form action="{{ route('orangtua.pembayaran.berhasil') }}" method="POST">
-            @csrf
-            <input type="hidden" name="no_tagihan" value="{{ $pembayaran['no_tagihan'] }}">
-            <input type="hidden" name="nominal" value="{{ $pembayaran['total_bayar'] }}">
+        {{-- CEK STATUS / KEMBALI --}}
+        <form action="{{ $actionCekStatus }}" method="{{ \Illuminate\Support\Facades\Route::has('orangtua.pembayaran.cek-status') ? 'POST' : 'GET' }}">
+            @if (\Illuminate\Support\Facades\Route::has('orangtua.pembayaran.cek-status'))
+                @csrf
+            @endif
+            <input type="hidden" name="no_tagihan" value="{{ $noTagihan }}">
+            <input type="hidden" name="order_id" value="{{ $orderId }}">
+            <input type="hidden" name="nominal" value="{{ $totalBayar }}">
             <button type="submit"
                     class="w-full bg-[#D84F7D] hover:bg-[#C43E6D] text-white text-xs font-extrabold py-3.5 rounded-xl shadow-sm transition">
-                OKE
+                {{ in_array($statusBayar, ['lunas', 'settlement', 'capture']) ? 'Lihat Riwayat Pembayaran' : 'Cek Status Pembayaran' }}
             </button>
         </form>
 
@@ -139,11 +200,36 @@
 
 <script>
     function salinRekening(text) {
-        navigator.clipboard?.writeText(text);
+        if (!text || text === '-') return;
+
         const btn = document.getElementById('btn-salin');
         const original = btn.textContent;
-        btn.textContent = 'Tersalin';
-        setTimeout(() => btn.textContent = original, 1500);
+
+        const onDone = () => {
+            btn.textContent = 'Tersalin';
+            setTimeout(() => btn.textContent = original, 1500);
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(onDone).catch(() => fallbackCopy(text, onDone));
+        } else {
+            fallbackCopy(text, onDone);
+        }
+    }
+
+    function fallbackCopy(text, onDone) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+            document.execCommand('copy');
+            onDone();
+        } finally {
+            document.body.removeChild(area);
+        }
     }
 
     function togglePetunjuk(btn) {
