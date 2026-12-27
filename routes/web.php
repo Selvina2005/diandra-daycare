@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use App\Http\Controllers\MidtransController;
 
 // Halaman Informasi Daycare (Valen)
 Route::get('/beranda', [HomeController::class, 'beranda'])->name('beranda');
@@ -119,6 +120,7 @@ Route::post('/midtrans/callback', [PembayaranController::class, 'callback'])
         //mitrans
         Route::post('/midtrans/callback', [PembayaranController::class, 'callback'])
         ->name('midtrans.callback');
+        Route::post('/create-transaction', [MidtransController::class, 'createTransaction']);
 
 //login Admin
 Route::prefix('admin')->name('admin.')->group(function () {
