@@ -1,11 +1,8 @@
 @extends('layouts.orangtua')
-
 @section('title', 'Pembayaran Berhasil - Diandra Daycare')
-
 @section('content')
 @php
     $data = is_array($pembayaran ?? null) ? $pembayaran : (array) ($pembayaran ?? []);
-
     $nominalRaw = $nominal
         ?? $data['total_bayar']
         ?? $data['jumlah_bayar']
@@ -44,11 +41,9 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
         </div>
-
         <h1 class="text-base font-extrabold text-[#D84F7D] mt-5">
             Pembayaran Berhasil
         </h1>
-
         <p class="text-sm font-bold text-slate-700 mt-3 pb-4 border-b border-slate-200 tabular-nums">
             Rp {{ number_format($nominal, 0, ',', '.') }}
         </p>

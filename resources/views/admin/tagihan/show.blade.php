@@ -1,7 +1,5 @@
 @extends('layouts.admin')
-
 @section('title', 'Detail Tagihan')
-
 @section('content')
 @php
     $rawStatusTagihan = (string) ($tagihan->status_tagihan ?? 'Belum Lunas');
@@ -10,7 +8,6 @@
         'Menunggu Verifikasi' => 'Menunggu Verifikasi',
         default               => 'Belum Lunas',
     };
-
     $badgeTagihan = match ($statusTagihan) {
         'Lunas'               => 'bg-[#1EA84A] text-white',
         'Menunggu Verifikasi' => 'bg-[#1D63C1] text-white',
@@ -175,7 +172,6 @@
                                                 Konfirmasi
                                             </button>
                                         </form>
-
                                         @if ($statusBayar !== 'Ditolak')
                                             <form action="{{ route('admin.tagihan.pembayaran.tolak', $bayar->id_pembayaran) }}"
                                                   method="POST"

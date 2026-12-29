@@ -1,7 +1,5 @@
 @extends('layouts.admin')
-
 @section('title', 'Buat Tagihan')
-
 @section('content')
 <div class="max-w-2xl space-y-5">
     <div>

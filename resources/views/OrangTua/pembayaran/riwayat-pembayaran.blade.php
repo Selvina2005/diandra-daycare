@@ -1,7 +1,5 @@
 @extends('layouts.orangtua')
-
 @section('title', 'Riwayat Pembayaran - Diandra Daycare')
-
 @section('content')
 @php
     $rawRiwayat = $riwayat ?? [];
@@ -192,7 +190,6 @@
                     {{ $riwayatList->count() }} invoice
                 </span>
             </div>
-
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
