@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Http\Controllers\Admin;
-
 use App\Http\Controllers\Controller;
 use App\Models\Tagihan;
 use Illuminate\Http\RedirectResponse;
@@ -164,7 +162,6 @@ class TagihanController extends Controller
         }
 
         $noInvoice = Tagihan::generateNoInvoice();
-
         Tagihan::create([
             'id_anak' => $validated['id_anak'],
             'no_invoice' => $noInvoice,
@@ -174,12 +171,10 @@ class TagihanController extends Controller
             'jumlah_tagihan' => $validated['jumlah_tagihan'],
             'status_tagihan' => 'Belum Lunas',
         ]);
-
         return redirect()
             ->route('admin.tagihan.index')
             ->with('success', "Tagihan {$noInvoice} berhasil dibuat dengan status Belum Lunas.");
     }
-
     public function show(int $id): View|RedirectResponse
     {
         $this->pastikanAdmin();

@@ -1,7 +1,5 @@
 @extends('layouts.orangtua')
-
 @section('title', 'Pembayaran - Diandra Daycare')
-
 @section('content')
 @php
     $pendaftaranData = is_array($pendaftaran ?? null) ? $pendaftaran : (array) ($pendaftaran ?? []);
@@ -69,7 +67,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                             </svg>
                         </div>
-
                         <div>
                             <span class="inline-block text-[10px] font-extrabold tracking-wide uppercase bg-[#D5E8CA] text-emerald-900 px-2.5 py-0.5 rounded-full">
                                 Pendaftaran Diterima
@@ -84,7 +81,6 @@
                             </p>
                         </div>
                     </div>
-
                     <div class="bg-white/90 rounded-xl border border-[#DCE8D5] px-4 py-3 min-w-[210px] space-y-1.5 text-xs">
                         <div class="flex justify-between gap-4">
                             <span class="text-slate-500">No. Registrasi</span>

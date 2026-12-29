@@ -1,11 +1,8 @@
 @extends('layouts.orangtua')
-
 @section('title', 'Pembayaran - Diandra Daycare')
-
 @section('content')
 @php
     $data = is_array($pembayaran ?? null) ? $pembayaran : (array) ($pembayaran ?? []);
-
     $bankKode = strtolower((string) ($data['bank_kode'] ?? $data['bank'] ?? request('bank', 'bri')));
     $bankNama = $data['bank_nama']
         ?? $data['payment_type']

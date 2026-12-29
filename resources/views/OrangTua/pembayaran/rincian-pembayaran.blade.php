@@ -1,11 +1,8 @@
 @extends('layouts.orangtua')
-
 @section('title', 'Rincian Pembayaran - Diandra Daycare')
-
 @section('content')
 @php
     $rincianData = is_array($rincian ?? null) ? $rincian : (array) ($rincian ?? []);
-
     $idTagihan        = $rincianData['id_tagihan'] ?? $rincianData['id'] ?? null;
     $noTagihan        = (string) ($rincianData['no_tagihan'] ?? $rincianData['no_invoice'] ?? '-');
     $paketNama        = (string) ($rincianData['paket_nama'] ?? $rincianData['jenis_tagihan'] ?? '-');
@@ -16,15 +13,15 @@
     $catatan          = (string) ($rincianData['catatan'] ?? '');
 
     $metodeList = collect($metodePembayaran ?? [
-        ['id' => 'transfer_bank', 'nama' => 'Transfer Bank', 'deskripsi' => 'Virtual Account otomatis via Midtrans Snap', 'detail' => 'BCA, Mandiri, BNI, BRI, Permata, dan CIMB VA di popup Midtrans.'],
-        ['id' => 'kartu_kredit_debit', 'nama' => 'Kartu Kredit/Debit', 'deskripsi' => 'Pembayaran kartu Visa / Mastercard', 'detail' => 'Diproses aman melalui Midtrans Snap.'],
-        ['id' => 'qris', 'nama' => 'QRIS / Pembayaran Instan', 'deskripsi' => 'Scan kode QR dari aplikasi bank atau e-wallet', 'detail' => 'GoPay, OVO, DANA, ShopeePay, dan mobile banking.'],
-    ])->map(fn ($item) => [
-        'id'        => (string) (data_get($item, 'id') ?? 'transfer_bank'),
-        'nama'      => (string) (data_get($item, 'nama') ?? 'Pembayaran'),
-        'deskripsi' => (string) (data_get($item, 'deskripsi') ?? ''),
-        'detail'    => (string) (data_get($item, 'detail') ?? ''),
-    ])->values();
+        ['id' => 'transfer_bank', 'nama' => 'Transfer Bank', 'deskripsi' => 'Pembayaran melalui Virtual Account bank', 'detail' => 'BCA, Mandiri, BNI, BRI, Permata, dan CIMB VA via Midtrans Snap.'],
+        ['id' => 'qris', 'nama' => 'QRIS / Pembayaran Instan', 'deskripsi' => 'Pilih metode QRIS di popup Midtrans Snap lalu scan kode QR', 'detail' => 'Mendukung QRIS / e-wallet yang aktif di Midtrans Snap.'],
+    ])->reject(fn ($item) => (string) (data_get($item, 'id') ?? '') === 'kartu_kredit_debit')
+      ->map(fn ($item) => [
+          'id'        => (string) (data_get($item, 'id') ?? 'transfer_bank'),
+          'nama'      => (string) (data_get($item, 'nama') ?? 'Pembayaran'),
+          'deskripsi' => (string) (data_get($item, 'deskripsi') ?? ''),
+          'detail'    => (string) (data_get($item, 'detail') ?? ''),
+      ])->values();
 
     $banksList = collect($banks ?? [
         ['code' => 'bca',     'name' => 'Bank BCA'],
@@ -41,6 +38,9 @@
     $bankAktif     = (string) ($selectedBank ?? ($banksList->first()['code'] ?? 'bca'));
     $namaBankAktif = $banksList->firstWhere('code', $bankAktif)['name'] ?? ($banksList->first()['name'] ?? 'Bank BCA');
     $metodeAwal    = (string) ($selectedMetode ?? ($metodeList->first()['id'] ?? 'transfer_bank'));
+    if ($metodeAwal === 'kartu_kredit_debit') {
+        $metodeAwal = 'transfer_bank';
+    }
 
     $isProduction = (bool) (config('midtrans.is_production') ?? config('services.midtrans.is_production', false));
     $snapJsUrl    = $isProduction ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js';
@@ -78,29 +78,42 @@
                 <div class="space-y-2.5">
                     @foreach ($metodeList as $metode)
                         @php $isSelected = $metode['id'] === $metodeAwal; @endphp
-                        <button type="button"
-                                onclick="pilihMetode(@js($metode['id']))"
-                                data-id="{{ $metode['id'] }}"
-                                class="metode-card w-full text-left rounded-2xl border px-4 py-3.5 {{ $isSelected ? 'border-[#24476E] bg-[#F4F8FC]' : 'border-[#E6DFD3] bg-white' }}">
-                            <p class="text-xs font-extrabold text-slate-900">{{ $metode['nama'] }}</p>
-                            <p class="text-[11px] text-slate-500">{{ $metode['deskripsi'] }}</p>
-                        </button>
+                        <div role="button"
+                             tabindex="0"
+                             onclick="pilihMetode(@js($metode['id']))"
+                             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pilihMetode(@js($metode['id'])); }"
+                             data-id="{{ $metode['id'] }}"
+                             class="metode-card w-full text-left cursor-pointer rounded-2xl border px-4 py-3.5 transition {{ $isSelected ? 'border-[#24476E] bg-[#F4F8FC]' : 'border-[#E6DFD3] bg-white' }}">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-extrabold text-slate-900">{{ $metode['nama'] }}</p>
+                                    @if ($metode['id'] === 'transfer_bank')
+                                        <p class="text-[11px] text-slate-500">
+                                            Virtual Account • <span id="selected-bank-label" class="font-bold text-slate-700">{{ $namaBankAktif }}</span>
+                                            (<span id="selected-bank-code" class="font-mono uppercase">{{ $bankAktif }}</span>)
+                                        </p>
+                                    @else
+                                        <p class="text-[11px] text-slate-500">{{ $metode['deskripsi'] }}</p>
+                                    @endif
+                                </div>
+
+                                @if ($metode['id'] === 'transfer_bank')
+                                    <button type="button"
+                                            onclick="event.stopPropagation(); bukaModalBank();"
+                                            class="text-xs font-extrabold text-[#D84F7D] bg-white border border-[#EAB8C9] px-3.5 py-2 rounded-xl hover:bg-[#FDF2F6] shrink-0">
+                                        Pilih Bank
+                                    </button>
+                                @elseif ($metode['id'] === 'qris')
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wide text-[#24476E] bg-[#EAF1F8] px-2.5 py-1 rounded-full shrink-0">
+                                        QRIS
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
                     @endforeach
                 </div>
 
-                <div id="pilihan-bank" class="{{ $metodeAwal === 'transfer_bank' ? '' : 'hidden' }} space-y-2">
-                    <div class="flex items-center justify-between bg-[#FAF8F4] border border-[#E6DFD3] rounded-2xl px-4 py-3">
-                        <div>
-                            <p id="selected-bank-label" class="text-xs font-extrabold text-slate-900">{{ $namaBankAktif }}</p>
-                            <p class="text-[11px] text-slate-500">Kode: <span id="selected-bank-code" class="font-mono">{{ $bankAktif }}</span></p>
-                        </div>
-                        <button type="button" onclick="bukaModalBank()" class="text-xs font-extrabold text-[#D84F7D] bg-white border border-[#EAB8C9] px-3.5 py-2 rounded-xl">
-                            Pilih Bank
-                        </button>
-                    </div>
-                    <input type="hidden" id="bank-pembayaran" value="{{ $bankAktif }}">
-                </div>
-
+                <input type="hidden" id="bank-pembayaran" value="{{ $bankAktif }}">
                 @include('orangtua.pembayaran.pilih-bank', ['banks' => $banksList->all(), 'selectedBank' => $bankAktif])
 
                 <input type="hidden" id="metode_pembayaran_input" value="{{ $metodeAwal }}">
@@ -121,12 +134,11 @@
 
                 <div class="flex items-center justify-end gap-3">
                     <a href="{{ $kembaliUrl }}" class="text-xs font-bold text-slate-600 px-4 py-2.5">Batal</a>
-                   <button type="button"
-                        id="btn-lanjutkan-bayar"
-                        onclick="window.diandraBayarSnap && window.diandraBayarSnap()"
-                        class="bg-[#D84F7D] hover:bg-[#C13C69] disabled:opacity-60 text-white text-xs font-extrabold px-6 py-3.5 rounded-2xl">
-                    <span>Lanjutkan Pembayaran</span> →
-                </button>
+                    <button type="button"
+                            id="btn-lanjutkan-bayar"
+                            class="bg-[#D84F7D] hover:bg-[#C13C69] disabled:opacity-60 text-white text-xs font-extrabold px-6 py-3.5 rounded-2xl">
+                        <span>Lanjutkan Pembayaran</span> →
+                    </button>
                 </div>
             </div>
         </div>
@@ -152,20 +164,17 @@
     let draftBankName = document.getElementById('selected-bank-label')?.textContent?.trim() || 'Bank BCA';
 
     function showError(msg) {
-        const errorEl = document.getElementById('snap-error-msg');
-        if (!errorEl) {
-            alert(msg);
-            return;
-        }
-        errorEl.textContent = msg;
-        errorEl.classList.remove('hidden');
+        const el = document.getElementById('snap-error-msg');
+        if (!el) return alert(msg);
+        el.textContent = msg;
+        el.classList.remove('hidden');
     }
 
     function hideError() {
-        const errorEl = document.getElementById('snap-error-msg');
-        if (!errorEl) return;
-        errorEl.textContent = '';
-        errorEl.classList.add('hidden');
+        const el = document.getElementById('snap-error-msg');
+        if (!el) return;
+        el.textContent = '';
+        el.classList.add('hidden');
     }
 
     function setLoading(loading) {
@@ -185,6 +194,7 @@
     };
 
     window.bukaModalBank = function () {
+        window.pilihMetode('transfer_bank');
         const modal = document.getElementById('modal-pilih-bank');
         if (!modal) return;
         draftBankCode = document.getElementById('bank-pembayaran')?.value || draftBankCode;
@@ -226,14 +236,16 @@
     };
 
     window.pilihMetode = function (id) {
+        hideError();
         const metodeInput = document.getElementById('metode_pembayaran_input');
         if (metodeInput) metodeInput.value = id;
-        document.getElementById('pilihan-bank')?.classList.toggle('hidden', id !== 'transfer_bank');
+
         document.querySelectorAll('.metode-card').forEach(card => {
             const active = card.dataset.id === id;
             card.classList.toggle('border-[#24476E]', active);
             card.classList.toggle('bg-[#F4F8FC]', active);
             card.classList.toggle('border-[#E6DFD3]', !active);
+            card.classList.toggle('bg-white', !active);
         });
     };
 
@@ -253,6 +265,7 @@
 
         try {
             const metode = document.getElementById('metode_pembayaran_input')?.value || 'transfer_bank';
+
             const res = await fetch(SNAP_CONFIG.snapTokenUrl, {
                 method: 'POST',
                 headers: {

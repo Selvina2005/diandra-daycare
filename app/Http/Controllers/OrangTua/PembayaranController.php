@@ -17,9 +17,6 @@ use Midtrans\Transaction;
 
 class PembayaranController extends Controller
 {
-    /**
-     * Mapping kode bank dari UI/modal ke channel VA Midtrans Snap.
-     */
     private const BANK_PAYMENT_MAP = [
         'bca'        => 'bca_va',
         'bca_va'     => 'bca_va',
@@ -35,10 +32,6 @@ class PembayaranController extends Controller
         'cimb_va'    => 'cimb_va',
     ];
 
-    /**
-     * Query dasar tagihan milik orang tua yang sedang login
-     * dan hanya untuk pendaftaran yang sudah berstatus Diterima.
-     */
     private function queryTagihanOrangTua(int $userId)
     {
         return Tagihan::query()
@@ -80,7 +73,7 @@ class PembayaranController extends Controller
     }
 
     private function simpanStatusTransaksi(
-        int $idTagihan,
+        ?int $idTagihan,
         string $orderId,
         string $paymentType,
         float $grossAmount,
@@ -101,14 +94,17 @@ class PembayaranController extends Controller
             $statusPembayaran,
             $gatewayStatus
         ) {
-            $existing = (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order'))
+            $hasPembayaranOrder = Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order');
+            $existing = $hasPembayaranOrder
                 ? DB::table('pembayaran')->where('id_order', $orderId)->first()
                 : null;
+
+            $resolvedTagihanId = $idTagihan ?? ($existing->id_tagihan ?? null);
 
             $alreadyVerified = $existing && in_array($existing->status_pembayaran, ['Lunas', 'Diterima'], true);
             $finalStatus     = $alreadyVerified ? $existing->status_pembayaran : $statusPembayaran;
 
-            if ($isPaidGateway && ! $alreadyVerified && Schema::hasTable('tagihan')) {
+            if ($resolvedTagihanId && $isPaidGateway && ! $alreadyVerified && Schema::hasTable('tagihan')) {
                 $updateTagihan = [
                     'status_tagihan' => 'Menunggu Verifikasi',
                 ];
@@ -117,14 +113,14 @@ class PembayaranController extends Controller
                     $updateTagihan['updated_at'] = now();
                 }
 
-                Tagihan::where('id_tagihan', $idTagihan)
+                Tagihan::where('id_tagihan', $resolvedTagihanId)
                     ->where('status_tagihan', '!=', 'Lunas')
                     ->update($updateTagihan);
             }
 
-            if (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order')) {
+            if ($hasPembayaranOrder && ($resolvedTagihanId || $existing)) {
                 $payload = [
-                    'id_tagihan'         => $idTagihan,
+                    'id_tagihan'         => $resolvedTagihanId,
                     'id_order'           => $orderId,
                     'metode_pembayaran'  => $paymentType !== ''
                         ? $paymentType
@@ -163,10 +159,9 @@ class PembayaranController extends Controller
         $user    = auth()->user();
         $userId  = (int) auth()->id();
         $invoice = trim((string) $request->query('invoice', ''));
-
         $baseQuery = $this->queryTagihanOrangTua($userId);
-
         $tagihanRow = null;
+
         if ($invoice !== '') {
             $tagihanRow = (clone $baseQuery)
                 ->whereRaw('TRIM(UPPER(tagihan.no_invoice)) = ?', [mb_strtoupper($invoice)])
@@ -377,16 +372,10 @@ class PembayaranController extends Controller
                 'detail'    => 'Mendukung pembayaran VA BCA, Mandiri, BNI, BRI, Permata, dan CIMB melalui Midtrans.',
             ],
             [
-                'id'        => 'kartu_kredit_debit',
-                'nama'      => 'Kartu Kredit/Debit',
-                'deskripsi' => 'Cocok untuk pembayaran bulanan via kartu Visa / Mastercard',
-                'detail'    => 'Mendukung pembayaran kartu Visa / Mastercard melalui payment gateway.',
-            ],
-            [
                 'id'        => 'qris',
                 'nama'      => 'QRIS / Pembayaran Instan',
-                'deskripsi' => 'Scan kode QR dari aplikasi bank atau e-wallet',
-                'detail'    => 'Mendukung GoPay, OVO, DANA, ShopeePay, dan seluruh aplikasi mobile banking berlogo QRIS.',
+                'deskripsi' => 'Pilih metode QRIS di popup Midtrans Snap lalu scan kode QR',
+                'detail'    => 'Diproses melalui Midtrans Snap (QRIS / GoPay / ShopeePay Sandbox).',
             ],
         ];
 
@@ -399,13 +388,15 @@ class PembayaranController extends Controller
             ['code' => 'cimb',    'name' => 'CIMB Niaga'],
         ];
 
-        $selectedBank = 'bca';
+        $selectedBank   = 'bca';
+        $selectedMetode = 'transfer_bank';
 
         return view('orangtua.pembayaran.rincian-pembayaran', compact(
             'rincian',
             'metodePembayaran',
             'banks',
-            'selectedBank'
+            'selectedBank',
+            'selectedMetode'
         ));
     }
 
@@ -540,7 +531,11 @@ class PembayaranController extends Controller
         }
 
         $metode = (string) $request->input('metode_pembayaran', 'transfer_bank');
-        $bank   = strtolower(trim((string) $request->input('bank', 'bca')));
+        if ($metode === 'kartu_kredit_debit') {
+            $metode = 'transfer_bank';
+        }
+
+        $bank = strtolower(trim((string) $request->input('bank', 'bca')));
 
         $bankChannel = null;
         if ($metode === 'transfer_bank') {
@@ -556,10 +551,9 @@ class PembayaranController extends Controller
         }
 
         $enabledPayments = match ($metode) {
-            'qris'               => ['qris'],
-            'kartu_kredit_debit' => ['credit_card'],
-            'transfer_bank'      => [$bankChannel],
-            default              => ['bca_va'],
+            'qris'          => ['qris', 'gopay', 'shopeepay'],
+            'transfer_bank' => [$bankChannel],
+            default         => ['bca_va'],
         };
 
         $orderId = $tagihan
@@ -591,7 +585,7 @@ class PembayaranController extends Controller
                     'snap_token'         => $snapToken,
                     'metode_pembayaran'  => $metode === 'transfer_bank'
                         ? ($bank !== '' ? $bank : $bankChannel)
-                        : $metode,
+                        : 'qris',
                     'nominal_pembayaran' => $grossAmount,
                     'status_pembayaran'  => ($existing && in_array($existing->status_pembayaran, ['Lunas', 'Diterima', 'Menunggu Konfirmasi'], true))
                         ? $existing->status_pembayaran
@@ -615,6 +609,12 @@ class PembayaranController extends Controller
                 'nominal'    => $grossAmount,
             ]);
         } catch (\Throwable $e) {
+            Log::error('Midtrans buatSnapToken gagal', [
+                'order_id' => $orderId,
+                'metode'   => $metode,
+                'error'    => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'message' => 'Gagal membuat transaksi Midtrans: ' . $e->getMessage(),
             ], 500);
@@ -648,7 +648,7 @@ class PembayaranController extends Controller
 
             return response()->json([
                 'ok'      => false,
-                'message' => 'Gagal mengecek status transaksi ke Midtrans.',
+                'message' => 'Gagal mengecek status transaksi ke Midtrans: ' . $e->getMessage(),
             ], 422);
         }
 
@@ -734,7 +734,11 @@ class PembayaranController extends Controller
             $idTagihan = (int) $matches[1];
         }
 
-        if ($idTagihan !== null) {
+        $existing = (Schema::hasTable('pembayaran') && Schema::hasColumn('pembayaran', 'id_order'))
+            ? DB::table('pembayaran')->where('id_order', $orderId)->first()
+            : null;
+
+        if ($idTagihan !== null || $existing !== null) {
             $isPaidGateway = $transactionStatus === 'settlement'
                 || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge');
 
