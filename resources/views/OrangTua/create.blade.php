@@ -13,6 +13,18 @@
 </style>
 
 <div class="w-full max-w-[820px] mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-12">
+    <!-- Notifikasi Berhasil Dikirim (dipindah ke bagian atas) -->
+    @if (session('success'))
+        <div role="status" class="mb-5 bg-[#ECFDF5] border border-[#34D399] rounded-xl px-4 py-3.5 text-[#065F46]">
+            <p class="text-xs sm:text-[13px] font-extrabold text-[#047857]">
+                Notifikasi: Pendaftaran Berhasil Dikirim!
+            </p>
+            <p class="text-xs text-[#065F46] mt-0.5 leading-relaxed">
+                {{ session('success') }}
+            </p>
+        </div>
+    @endif
+
     <!-- Heading -->
     <div class="mb-5">
         <p class="text-[11px] font-extrabold tracking-[0.08em] text-[#E1306C] uppercase mb-1.5">
@@ -174,14 +186,23 @@
                         <label for="paket_layanan" class="block text-xs font-bold text-slate-700 mb-1.5">
                             Paket Layanan <span class="text-[#EF4444]">*</span>
                         </label>
+                        @php
+                            $opsiPaketLayanan = [
+                                'Reguler Full Day',
+                                'Reguler Half Day',
+                                'After School',
+                                'Insidental/Harian',
+                            ];
+                            $selectedPaket = old('paket_layanan');
+                        @endphp
                         <select
                             id="paket_layanan"
                             name="paket_layanan"
                             class="w-full rounded-xl border {{ $errors->has('paket_layanan') ? 'border-[#EF4444] bg-[#FEF2F2]/40' : 'border-slate-200 bg-white' }} px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400/70 focus:border-amber-400 transition"
                         >
                             <option value="">-- Pilih Paket --</option>
-                            @foreach($paketLayanan as $paket)
-                                <option value="{{ $paket }}" {{ old('paket_layanan') === $paket ? 'selected' : '' }}>
+                            @foreach($opsiPaketLayanan as $paket)
+                                <option value="{{ $paket }}" {{ $selectedPaket === $paket ? 'selected' : '' }}>
                                     {{ $paket }}
                                 </option>
                             @endforeach
@@ -268,18 +289,6 @@
                 </a>
             </div>
         </form>
-
-        <!-- Notifikasi Berhasil Dikirim -->
-        @if (session('success'))
-            <div role="status" class="mt-6 bg-[#ECFDF5] border border-[#34D399] rounded-xl px-4 py-3.5 text-[#065F46]">
-                <p class="text-xs sm:text-[13px] font-extrabold text-[#047857]">
-                    Notifikasi: Pendaftaran Berhasil Dikirim!
-                </p>
-                <p class="text-xs text-[#065F46] mt-0.5 leading-relaxed">
-                    {{ session('success') }}
-                </p>
-            </div>
-        @endif
     </div>
 </div>
 @endsection
