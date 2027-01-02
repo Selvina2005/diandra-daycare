@@ -32,7 +32,9 @@ Route::post('/register', [OrangtuaAuthController::class, 'register'])->name('par
 
 // Login Google Orang Tua
 Route::get('/auth/google', function () {
-    return Socialite::driver('google')->redirect();
+    return Socialite::driver('google')
+        ->with(['prompt' => 'select_account'])
+        ->redirect();
 })->name('auth.google');
 
 Route::get('/auth/google/callback', function () {
@@ -65,7 +67,7 @@ Route::get('/auth/google/callback', function () {
         $user->update(['id_google' => $googleUser->getId()]);
     }
 
-    Auth::login($user, true);
+    Auth::login($user);
 
     return redirect()->route('orangtua.berandaorangtua');
 })->name('auth.google.callback');
