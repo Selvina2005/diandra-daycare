@@ -84,6 +84,35 @@
 <div class="min-h-screen bg-[#F7F4EE] py-10 px-4 sm:px-6">
     <div class="max-w-5xl mx-auto space-y-6">
 
+    {{-- NOTIFIKASI PENOLAKAN PENDAFTARAN --}}
+@php
+    $pendaftaranDitolak = \App\Models\Pendaftaran::where('id_user', auth()->id())
+        ->where('status_pendaftaran', 'Ditolak')
+        ->orderByDesc('tanggal_daftar')
+        ->get();
+@endphp
+
+@if ($pendaftaranDitolak->isNotEmpty())
+    <div class="space-y-3">
+        @foreach ($pendaftaranDitolak as $pendaftaran)
+            <div class="bg-red-50 border border-red-200 rounded-2xl p-5">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="font-extrabold text-red-700 text-sm">
+                        Pendaftaran {{ $pendaftaran->nama_anak }} Ditolak
+                    </h2>
+                    <span class="text-xs font-bold bg-red-100 text-red-700 px-3 py-1 rounded-full">
+                        Ditolak
+                    </span>
+                </div>
+
+                <p class="text-sm text-red-700 mt-3 leading-relaxed">
+                    Mohon maaf, pendaftaran anak Anda belum dapat kami terima karena kuota Diandra Daycare saat ini sudah penuh. Terima kasih atas pengertiannya.
+                </p>
+            </div>
+        @endforeach
+    </div>
+@endif
+
         {{-- HEADER ASIMETRIS --}}
         <div class="bg-white rounded-3xl border border-[#E6DFD3] shadow-[0_14px_34px_-24px_rgba(24,48,79,0.28)] overflow-hidden">
             <div class="grid grid-cols-4 h-1">

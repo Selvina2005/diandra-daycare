@@ -74,12 +74,21 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [OrangtuaAuthController::class, 'logout'])->name('parent.logout');
 
     Route::prefix('orangtua')->name('orangtua.')->group(function () {
-        Route::get('/berandaorangtua', function () {
-            $user = Auth::user();
-            $namaUser = $user->nama_lengkap ?? $user->name ?? 'Bunda';
+    Route::get('/berandaorangtua', function () {
+        $user = Auth::user();
+        $namaUser = $user->nama_lengkap ?? $user->name ?? 'Bunda';
 
-            return view('OrangTua.berandaorangtua', compact('user', 'namaUser'));
-        })->name('berandaorangtua');
+        $pendaftaranOrangtua = \App\Models\Pendaftaran::where('id_user', Auth::id())
+            ->orderByDesc('tanggal_daftar')
+            ->orderByDesc('id_pendaftaran')
+            ->get();
+
+        return view('OrangTua.berandaorangtua', compact(
+            'user',
+            'namaUser',
+            'pendaftaranOrangtua'
+        ));
+    })->name('berandaorangtua');
 
         // Route form pendaftaran online (Orang Tua)
         Route::get('/pendaftaran', [PendaftaranController::class, 'create'])->name('pendaftaran.create');
