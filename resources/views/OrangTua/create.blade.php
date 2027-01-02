@@ -222,7 +222,7 @@
                         name="jenis_kelamin"
                         class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400/70 focus:border-amber-400 transition"
                     >
-                        <option value="">-- Pilih Jenis Kelamin (Opsional) --</option>
+                        <option value="">-- Pilih Jenis Kelamin --</option>
                         <option value="Laki-laki" {{ old('jenis_kelamin') === 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
                         <option value="Perempuan" {{ old('jenis_kelamin') === 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
                     </select>
